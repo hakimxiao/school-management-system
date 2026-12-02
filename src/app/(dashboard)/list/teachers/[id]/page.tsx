@@ -1,9 +1,9 @@
 import Announcements from "@/components/Announcements";
 import BigCalendar from "@/components/BigCalendar";
 import FormModal from "@/components/FormModal";
+import DashboardLink from "@/components/DashboardLink";
 import Performance from "@/components/Performance";
 import Image from "next/image";
-import Link from "next/link";
 import React from "react";
 
 const SingleTeacherPage = () => {
@@ -142,36 +142,36 @@ const SingleTeacherPage = () => {
         <div className="bg-white p-4 rounded-md">
           <h1 className="text-xl font-semibold">Shortcuts</h1>
           <div className="mt-4 flex gap-4 flex-wrap text-xs text-gray-500">
-            <Link
+            <DashboardLink
               href={`/list/classes?supervisorId=${"teacher2"}`}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
               Teacher&apos;s Classes
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/students?teacherId=${"teacher2"}`}
               className="p-3 rounded-md bg-lamaPurpleLight"
             >
               Teacher&apos;s Students
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/lessons?teacherId=${"teacher2"}`}
               className="p-3 rounded-md bg-lamaYellowLight"
             >
               Teacher&apos;s Lessons
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/exams?teacherId=${"teacher2"}`}
               className="p-3 rounded-md bg-pink-50"
             >
               Teacher&apos;s Exams
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/assignments?teacherId=${"teacher2"}`}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
               Teacher&apos;s Assignments
-            </Link>
+            </DashboardLink>
           </div>
         </div>
         <Performance />

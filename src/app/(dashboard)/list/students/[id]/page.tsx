@@ -1,8 +1,8 @@
 import Announcements from "@/components/Announcements";
+import DashboardLink from "@/components/DashboardLink";
 import BigCalendar from "@/components/BigCalendar";
 import Performance from "@/components/Performance";
 import Image from "next/image";
-import Link from "next/link";
 import React from "react";
 
 const SingleStudentPage = () => {
@@ -139,36 +139,36 @@ const SingleStudentPage = () => {
         <div className="bg-white p-4 rounded-md">
           <h1 className="text-xl font-semibold">Shortcuts</h1>
           <div className="mt-4 flex gap-4 flex-wrap text-xs text-gray-500">
-            <Link
+            <DashboardLink
               href={`/list/lessons?classId=${2}`}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
               Student&apos;s Lessons
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/teachers?classId=${2}`}
               className="p-3 rounded-md bg-lamaPurpleLight"
             >
               Student&apos;s Teachers
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/exams?classId=${2}`}
               className="p-3 rounded-md bg-pink-50"
             >
               Student&apos;s Exams
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/assignments?classId=${2}`}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
               Student&apos;s Assignments
-            </Link>
-            <Link
+            </DashboardLink>
+            <DashboardLink
               href={`/list/results?studentId=${"student2"}`}
               className="p-3 rounded-md bg-lamaYellowLight"
             >
               Student&apos;s Results
-            </Link>
+            </DashboardLink>
           </div>
         </div>
         <Performance />

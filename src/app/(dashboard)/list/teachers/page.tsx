@@ -1,9 +1,9 @@
 import FormModal from "@/components/FormModal";
+import DashboardLink from "@/components/DashboardLink";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
 import Image from "next/image";
-import Link from "next/link";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { UserRole } from "@/lib/route-access";
 import { db } from "../../../../../prisma/db";
@@ -89,11 +89,12 @@ const renderRow = (item: TeacherListItem, role: UserRole) => (
     <td className="hidden md:table-cell">{item.address}</td>
     <td>
       <div className="flex items-center gap-2">
-        <Link href={`/list/teachers/${item.id}`}>
-          <button className="size-7 flex items-center justify-center rounded-full bg-lamaSky">
-            <Image src="/view.png" alt="view-logo" width={16} height={16} />
-          </button>
-        </Link>
+        <DashboardLink
+          href={`/list/teachers/${item.id}`}
+          className="flex size-7 items-center justify-center rounded-full bg-lamaSky"
+        >
+          <Image src="/view.png" alt="Lihat detail guru" width={16} height={16} />
+        </DashboardLink>
         {role === "admin" && <FormModal table="teacher" type="delete" />}
       </div>
     </td>

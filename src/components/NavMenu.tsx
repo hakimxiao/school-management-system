@@ -1,6 +1,9 @@
+"use client";
+
 import type { UserRole } from "@/lib/route-access";
 import Image from "next/image";
-import Link from "next/link";
+import { usePathname } from "next/navigation";
+import DashboardLink from "@/components/DashboardLink";
 
 const menuItems = [
   {
@@ -118,6 +121,8 @@ const menuItems = [
 ];
 
 const NavMenu = ({ role }: { role: UserRole }) => {
+  const pathname = usePathname();
+
   return (
     <div className={`${role === "admin" ? "mt-1" : "mt-4"} text-sm`}>
       {menuItems.map((i) => (
@@ -129,11 +134,17 @@ const NavMenu = ({ role }: { role: UserRole }) => {
           </span>
           {i.items.map((item) => {
             if (item.visible.includes(role)) {
+              const href = item.href === "/" ? `/${role}` : item.href;
+              const isActive =
+                pathname === href ||
+                (href !== `/${role}` && pathname.startsWith(`${href}/`));
+
               return (
-                <Link
+                <DashboardLink
                   key={item.label}
-                  href={item.href}
-                  className={`flex items-center justify-center lg:justify-start gap-4 text-gray-500 ${role === "admin" ? "py-[3px]" : "py-2"} md:px-2 rounded-md hover:bg-lamaSkyLight`}
+                  href={href}
+                  isActive={isActive}
+                  className={`flex items-center justify-center gap-4 rounded-md md:px-2 lg:justify-start ${role === "admin" ? "py-[3px]" : "py-2"} ${isActive ? "bg-sky-100 font-semibold text-sky-800 ring-1 ring-sky-200" : "text-gray-500 hover:bg-lamaSkyLight"}`}
                 >
                   <Image
                     src={item.icon}
@@ -142,7 +153,7 @@ const NavMenu = ({ role }: { role: UserRole }) => {
                     height={20}
                   />
                   <span className="hidden lg:block">{item.label}</span>
-                </Link>
+                </DashboardLink>
               );
             }
           })}

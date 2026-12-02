@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useDashboardNavigation } from "@/components/DashboardNavigation";
 
 const TableSearch = () => {
-  const router = useRouter();
+  const { isNavigating, navigate } = useDashboardNavigation();
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isNavigating) return;
 
     const value = (e.currentTarget[0] as HTMLInputElement).value.trim();
 
@@ -21,7 +22,7 @@ const TableSearch = () => {
     }
 
     const query = params.toString();
-    router.push(
+    navigate(
       query ? `${window.location.pathname}?${query}` : window.location.pathname,
     );
   };
@@ -36,6 +37,8 @@ const TableSearch = () => {
         type="text"
         placeholder="Search..."
         className="w-[200px] p-2 bg-transparent outline-none"
+        disabled={isNavigating}
+        aria-label="Cari data"
       />
     </form>
   );

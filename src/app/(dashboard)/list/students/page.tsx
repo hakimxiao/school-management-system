@@ -1,10 +1,10 @@
 import FormModal from "@/components/FormModal";
+import DashboardLink from "@/components/DashboardLink";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import Image from "next/image";
-import Link from "next/link";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { and, or } from "@prisma/orm-postgres/orm-client";
@@ -43,11 +43,12 @@ const renderRow = (item: StudentListItem, role: UserRole) => (
     <td className="hidden lg:table-cell">{item.address}</td>
     <td>
       <div className="flex items-center gap-2">
-        <Link href={`/list/students/${item.id}`}>
-          <button className="size-7 flex items-center justify-center rounded-full bg-lamaSky">
-            <Image src="/view.png" alt="" width={16} height={16} />
-          </button>
-        </Link>
+        <DashboardLink
+          href={`/list/students/${item.id}`}
+          className="flex size-7 items-center justify-center rounded-full bg-lamaSky"
+        >
+          <Image src="/view.png" alt="Lihat detail murid" width={16} height={16} />
+        </DashboardLink>
         {role === "admin" && (
           <FormModal table="student" type="delete" id={item.id} />
         )}
