@@ -2,13 +2,14 @@ import FormModal from "@/components/FormModal";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { role } from "@/lib/data";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import Image from "next/image";
 import Link from "next/link";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { and, or } from "@prisma/orm-postgres/orm-client";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import { UserRole } from "@/lib/route-access";
 
 // Query ini menentukan relasi yang dibutuhkan setiap baris tabel.
 const getStudentsQuery = () =>
@@ -16,7 +17,7 @@ const getStudentsQuery = () =>
 
 type StudentListItem = ResultType<ReturnType<typeof getStudentsQuery>>;
 
-const renderRow = (item: StudentListItem) => (
+const renderRow = (item: StudentListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -60,6 +61,8 @@ const StudentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const role = await requireRouteAccess("/list/students");
+
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -195,7 +198,11 @@ const StudentsListPage = async ({
         </div>
       </div>
 
-      <Table columns={columns} renderRow={renderRow} data={data} />
+      <Table
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
+        data={data}
+      />
       <Pagination page={currentPage} count={count} />
     </div>
   );

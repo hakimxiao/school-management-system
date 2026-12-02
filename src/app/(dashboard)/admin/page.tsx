@@ -4,9 +4,11 @@ import CountCart from "@/components/CountCart";
 import EventCalendar from "@/components/EventCalendar";
 import FinanceChart from "@/components/FinanceChart";
 import UserCard from "@/components/UserCard";
-import React from "react";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
-const AdminPage = () => {
+const AdminPage = async () => {
+  await requireRouteAccess("/admin(.*)");
+
   return (
     <div className="p-4 flex gap-4 flex-col md:flex-row">
       {/* LEFT */}

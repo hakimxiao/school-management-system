@@ -2,13 +2,13 @@ import FormModal from "@/components/FormModal";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { role } from "@/lib/data";
 import Image from "next/image";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
-import React from "react";
 import { db } from "../../../../../prisma/db";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { and } from "@prisma/orm-postgres/orm-client";
+import { UserRole } from "@/lib/route-access";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const COLUMNS = [
   {
@@ -45,7 +45,7 @@ const getEventsQuery = () => db.orm.public.Event.include("class");
 
 type LisetEventsItem = ResultType<ReturnType<typeof getEventsQuery>>;
 
-const renderRow = (item: LisetEventsItem) => (
+const renderRow = (item: LisetEventsItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -85,6 +85,8 @@ const EventsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const role = await requireRouteAccess("/list/events");
+
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -159,7 +161,11 @@ const EventsListPage = async ({
       </div>
 
       {/* LIST */}
-      <Table columns={COLUMNS} renderRow={renderRow} data={data} />
+      <Table
+        columns={COLUMNS}
+        renderRow={(item) => renderRow(item, role)}
+        data={data}
+      />
 
       {/* PAGINATION*/}
       <Pagination page={currentPage} count={count} />

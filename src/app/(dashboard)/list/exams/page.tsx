@@ -2,13 +2,13 @@ import FormModal from "@/components/FormModal";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { role } from "@/lib/data";
 import Image from "next/image";
-import React from "react";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { db } from "../../../../../prisma/db";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
+import { UserRole } from "@/lib/route-access";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const COLUMNS = [
   {
@@ -42,17 +42,17 @@ const getExamsQuery = () =>
 
 type ExamListItem = ResultType<ReturnType<typeof getExamsQuery>>;
 
-const renderRow = (item: ExamListItem) => (
+const renderRow = (item: ExamListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
   >
-    <td className="flex items-center gap-4 p-4">
-      {item.title}
-    </td>
+    <td className="flex items-center gap-4 p-4">{item.title}</td>
     <td>{item.lesson?.class.name ?? "—"}</td>
     <td className="hidden md:table-cell">
-      {item.lesson ? `${item.lesson.teacher.name} ${item.lesson.teacher.surname}` : "-"}
+      {item.lesson
+        ? `${item.lesson.teacher.name} ${item.lesson.teacher.surname}`
+        : "-"}
     </td>
     <td className="hidden md:table-cell">
       {new Intl.DateTimeFormat("id-ID").format(item.startTime)}
@@ -75,6 +75,8 @@ const ExamsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const role = await requireRouteAccess("/list/exams");
+
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -186,7 +188,11 @@ const ExamsListPage = async ({
       </div>
 
       {/* LIST */}
-      <Table columns={COLUMNS} renderRow={renderRow} data={data} />
+      <Table
+        columns={COLUMNS}
+        renderRow={(item) => renderRow(item, role)}
+        data={data}
+      />
 
       {/* PAGINATION*/}
       <Pagination page={p} count={count} />

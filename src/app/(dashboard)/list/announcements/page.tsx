@@ -2,13 +2,14 @@ import FormModal from "@/components/FormModal";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import { role } from "@/lib/data";
 import Image from "next/image";
 import React from "react";
 import { db } from "../../../../../prisma/db";
 import { ResultType } from "@prisma/orm-postgres/components";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { and } from "@prisma/orm-postgres/orm-client";
+import { UserRole } from "@/lib/route-access";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const COLUMNS = [
   {
@@ -37,7 +38,7 @@ type AnnouncementsListItem = ResultType<
   ReturnType<typeof getAnnouncementsQuery>
 >;
 
-const renderRow = (item: AnnouncementsListItem) => (
+const renderRow = (item: AnnouncementsListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -66,6 +67,8 @@ const AnnouncementsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const role = await requireRouteAccess("/list/announcements");
+
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -151,7 +154,11 @@ const AnnouncementsListPage = async ({
       </div>
 
       {/* LIST */}
-      <Table columns={COLUMNS} renderRow={renderRow} data={data} />
+      <Table
+        columns={COLUMNS}
+        renderRow={(item) => renderRow(item, role)}
+        data={data}
+      />
 
       {/* PAGINATION*/}
       <Pagination page={currentPage} count={count} />

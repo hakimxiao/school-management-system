@@ -1,6 +1,5 @@
 "use client";
 
-import { role } from "@/lib/data";
 import { useSignIn, useUser } from "@clerk/nextjs";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -30,12 +29,10 @@ const LoginPage = () => {
   const isLoading = fetchStatus === "fetching";
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
-
     const role = user?.publicMetadata?.role;
 
-    if (typeof role === "string" && role.trim()) {
-      router.replace(`/${encodeURIComponent(role.trim())}`);
+    if (isLoaded && isSignedIn && typeof role === "string" && role.trim()) {
+      router.replace(`/${role}`);
     }
   }, [isLoaded, isSignedIn, user, router]);
 
@@ -127,7 +124,7 @@ const LoginPage = () => {
       let verificationError: string | null = null;
 
       if (verificationMode === "device-trust") {
-        const { error } = await signIn.mfa.verifyPhoneCode({ code });
+        const { error } = await signIn.mfa.verifyEmailCode({ code });
 
         verificationError = error?.message ?? null;
       } else if (verificationMode === "mfa") {
@@ -186,12 +183,23 @@ const LoginPage = () => {
 
   return (
     <div className="h-screen flex items-center justify-center bg-lamaSkyLight">
-      {isLoaded && isSignedIn ? (
-        <div className="bg-white p-12 rounded-md shadow-2xl">
-          {typeof user?.publicMetadata?.role === "string" &&
-          user?.publicMetadata?.role.trim()
-            ? "Mengarahkan ke dashboard"
-            : "Akun aktif, tetapi role belum di tetapkan"}
+      {!isLoaded || isSignedIn ? (
+        <div className="mx-4 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-200/60 sm:p-6">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-sky-50 ring-1 ring-sky-100">
+            <Image src="/logo.png" alt="SchoolLama" height={36} width={36} />
+          </div>
+
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-sky-500" />
+            <h3 className="text-base font-semibold leading-6 tracking-tight text-slate-800 sm:text-lg">
+              {!isLoaded
+                ? "Memeriksa sesi"
+                : typeof user?.publicMetadata?.role === "string" &&
+                    user.publicMetadata.role.trim()
+                  ? "Mengarahkan ke dashboard"
+                  : "Role akun belum ditetapkan"}
+            </h3>
+          </div>
         </div>
       ) : verificationMode ? (
         // Verification Screen
@@ -221,9 +229,7 @@ const LoginPage = () => {
             placeholder="Verification code"
           />
 
-          {errors.fields.code && (
-            <p className="text-xs text-red-400">{formError}</p>
-          )}
+          {formError && <p className="text-xs text-red-400">{formError}</p>}
 
           <button
             type="submit"
@@ -303,7 +309,7 @@ const LoginPage = () => {
 
             <input
               id="password"
-              type="text"
+              type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
