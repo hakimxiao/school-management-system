@@ -27,7 +27,7 @@ export const routeAccessMap = {
   "/list/attendance": ["admin", "teacher", "student", "parent"],
   "/list/events": ["admin", "teacher", "student", "parent"],
   "/list/announcements": ["admin", "teacher", "student", "parent"],
-  "/list/lessons": [],
+  "/list/lessons": ["admin", "teacher", "student", "parent"],
 } as const satisfies RouteAccessMap;
 
 export type RouteAccessKey = keyof typeof routeAccessMap;

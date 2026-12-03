@@ -19,40 +19,40 @@ import { useState, type JSX } from "react";
 
 // LAZY LOADING : BERGUNA JIKA MENGGUNAKAN HOOKS USE CLIENT YANG BANYAK UNTUK PERFORMANCE RENDER
 const TeacherForm = dynamic(() => import("./forms/TeacherForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const StudentForm = dynamic(() => import("./forms/StudentForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const ParentForm = dynamic(() => import("./forms/ParentForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const SubjectForm = dynamic(() => import("./forms/SubjectForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const ClassForm = dynamic(() => import("./forms/ClassForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const LessonForm = dynamic(() => import("./forms/LessonForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const ExamForm = dynamic(() => import("./forms/ExamForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const AssignmentForm = dynamic(() => import("./forms/AssignmentForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const ResultForm = dynamic(() => import("./forms/ResultForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const AttendanceForm = dynamic(() => import("./forms/AttendanceForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const EventForm = dynamic(() => import("./forms/EventForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 const AnnouncementForm = dynamic(() => import("./forms/AnnouncementForm"), {
-  loading: () => <h1>Loading...</h1>,
+  loading: () => <h1>Memuat...</h1>,
 });
 
 const forms: {
@@ -71,6 +71,21 @@ const forms: {
   event: (type, data) => <EventForm type={type} data={data} />,
   announcement: (type, data) => <AnnouncementForm type={type} data={data} />,
 };
+
+const tableLabels = {
+  teacher: "guru",
+  student: "siswa",
+  parent: "orang tua",
+  subject: "mata pelajaran",
+  class: "kelas",
+  lesson: "jadwal pelajaran",
+  exam: "ujian",
+  assignment: "tugas",
+  result: "nilai",
+  attendance: "kehadiran",
+  event: "agenda",
+  announcement: "pengumuman",
+} as const;
 
 const FormModal = ({
   table,
@@ -109,17 +124,17 @@ const FormModal = ({
     return type === "delete" && id ? (
       <form action="" className="p-4 flex flex-col gap-4">
         <span className="text-center font-medium ">
-          All data will be lost. Are you sure you want to delete this {table}?
+          Data {tableLabels[table]} akan dihapus secara permanen. Apakah Anda yakin?
         </span>
 
         <button className="bg-red-400 text-white py-2 px-4 rounded-md border-none w-max self-center hover:bg-red-700">
-          Delete
+          Hapus
         </button>
       </form>
     ) : type === "create" || type === "update" ? (
       forms[table](type, data)
     ) : (
-      "Form not found"
+      "Formulir tidak ditemukan"
     );
   };
 
@@ -131,7 +146,13 @@ const FormModal = ({
       >
         <Image
           src={`/${type}.png`}
-          alt={`${type}-icon`}
+          alt={
+            type === "create"
+              ? "Tambah data"
+              : type === "update"
+                ? "Ubah data"
+                : "Hapus data"
+          }
           width={16}
           height={16}
         />
@@ -144,7 +165,7 @@ const FormModal = ({
               className="absolute top-4 right-4 cursor-pointer "
               onClick={() => setOpen(false)}
             >
-              <Image src="/close.png" alt="close-icon" width={14} height={14} />
+              <Image src="/close.png" alt="Tutup" width={14} height={14} />
             </div>
           </div>
         </div>

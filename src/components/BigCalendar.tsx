@@ -10,6 +10,22 @@ import "react-big-calendar/lib/css/react-big-calendar.css";
 
 moment.locale("id");
 const localizer = momentLocalizer(moment);
+const messages = {
+  allDay: "Sepanjang hari",
+  previous: "Sebelumnya",
+  next: "Berikutnya",
+  today: "Hari ini",
+  month: "Bulan",
+  week: "Minggu",
+  work_week: "Hari kerja",
+  day: "Hari",
+  agenda: "Agenda",
+  date: "Tanggal",
+  time: "Waktu",
+  event: "Kegiatan",
+  noEventsInRange: "Tidak ada kegiatan pada rentang waktu ini.",
+  showMore: (total: number) => `+ ${total} kegiatan lainnya`,
+};
 
 const BigCalendar = () => {
   const [view, setView] = useState<View>(Views.WORK_WEEK);
@@ -22,6 +38,7 @@ const BigCalendar = () => {
     <Calendar
       localizer={localizer}
       events={calendarEvents}
+      messages={messages}
       startAccessor="start"
       endAccessor="end"
       views={["work_week", "day"]}

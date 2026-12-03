@@ -35,7 +35,7 @@ const data = [
     expense: 8500000,
   },
   {
-    name: "May",
+    name: "Mei",
     income: 8500000,
     expense: 9200000,
   },
@@ -50,7 +50,7 @@ const data = [
     expense: 7800000,
   },
   {
-    name: "Aug",
+    name: "Agu",
     income: 10500000,
     expense: 6500000,
   },
@@ -97,8 +97,8 @@ const FinanceChart = () => {
     <div className="bg-white rounded-xl w-full h-full p-4">
       {/* TITLE */}
       <div className="flex justify-between items-center">
-        <h1 className="text-lg font-semibold">Finance</h1>
-        <Image src="/moreDark.png" alt="dotsdark-icon" width={20} height={20} />
+        <h1 className="text-lg font-semibold">Keuangan</h1>
+        <Image src="/moreDark.png" alt="Opsi lainnya" width={20} height={20} />
       </div>
 
       <ResponsiveContainer width="100%" height="90%">
@@ -141,12 +141,14 @@ const FinanceChart = () => {
           />
           <Line
             type="monotone"
+            name="Pendapatan"
             dataKey="income"
             stroke="#52B788"
             strokeWidth={5}
           />
           <Line
             type="monotone"
+            name="Pengeluaran"
             dataKey="expense"
             stroke="#D96B6B"
             strokeWidth={5}

@@ -33,7 +33,7 @@ export default async function DashboardLayout({
           prefetch={false}
           className="flex items-center justify-center gap-2 lg:justify-start"
         >
-          <Image src="/logo.png" alt="logo" width={32} height={32} />
+          <Image src="/logo.png" alt="Logo sekolah" width={32} height={32} />
           <span className="hidden font-bold lg:block">SchoolBuddy</span>
         </Link>
         <NavMenu role={role} />

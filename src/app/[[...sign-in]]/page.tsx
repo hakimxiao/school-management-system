@@ -47,7 +47,7 @@ const LoginPage = () => {
       });
 
       if (error) {
-        setFormError(error.message);
+        setFormError("Nama pengguna atau kata sandi tidak sesuai.");
         return;
       }
 
@@ -69,7 +69,7 @@ const LoginPage = () => {
         const { error: sendError } = await signIn.mfa.sendEmailCode();
 
         if (sendError) {
-          setFormError(sendError.message);
+          setFormError("Kode verifikasi gagal dikirim. Silakan coba kembali.");
           return;
         }
 
@@ -86,7 +86,7 @@ const LoginPage = () => {
           const { error: sendError } = await signIn.mfa.sendPhoneCode();
 
           if (sendError) {
-            setFormError(sendError.message);
+            setFormError("Kode verifikasi gagal dikirim. Silakan coba kembali.");
             return;
           }
 
@@ -97,7 +97,7 @@ const LoginPage = () => {
           setMfaMethod("backup_code");
         } else {
           setFormError(
-            "Metode MFA akun ini belum didukung oleh halaman login.",
+            "Metode verifikasi dua langkah untuk akun ini belum didukung.",
           );
           return;
         }
@@ -106,13 +106,9 @@ const LoginPage = () => {
         return;
       }
 
-      setFormError(`Proses login belum selesai. Status: ${signIn.status}`);
-    } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : "Terjadi kesalahan saat login.",
-      );
+      setFormError("Proses masuk belum selesai. Silakan coba kembali.");
+    } catch {
+      setFormError("Terjadi kesalahan saat masuk. Silakan coba kembali.");
     }
   };
 
@@ -144,7 +140,7 @@ const LoginPage = () => {
       }
 
       if (verificationError) {
-        setFormError(verificationError);
+        setFormError("Kode verifikasi tidak valid atau sudah kedaluwarsa.");
         return;
       }
 
@@ -153,11 +149,9 @@ const LoginPage = () => {
         return;
       }
 
-      setFormError("Verifikasi belum selesai. Silahkan coba kembali.");
-    } catch (error) {
-      setFormError(
-        error instanceof Error ? error.message : "Verifikasi gagal.",
-      );
+      setFormError("Verifikasi belum selesai. Silakan coba kembali.");
+    } catch {
+      setFormError("Verifikasi gagal. Silakan coba kembali.");
     }
   };
 
@@ -168,16 +162,18 @@ const LoginPage = () => {
       if (verificationMode === "device-trust") {
         const { error } = await signIn.mfa.sendEmailCode();
 
-        if (error) setFormError(error.message);
+        if (error) {
+          setFormError("Kode verifikasi gagal dikirim. Silakan coba kembali.");
+        }
       } else if (mfaMethod === "phone_code") {
         const { error } = await signIn.mfa.sendPhoneCode();
 
-        if (error) setFormError(error.message);
+        if (error) {
+          setFormError("Kode verifikasi gagal dikirim. Silakan coba kembali.");
+        }
       }
-    } catch (error) {
-      setFormError(
-        error instanceof Error ? error.message : "Gagal mengirim kode.",
-      );
+    } catch {
+      setFormError("Kode verifikasi gagal dikirim. Silakan coba kembali.");
     }
   };
 
@@ -197,7 +193,7 @@ const LoginPage = () => {
                 : typeof user?.publicMetadata?.role === "string" &&
                     user.publicMetadata.role.trim()
                   ? "Mengarahkan ke dashboard"
-                  : "Role akun belum ditetapkan"}
+                  : "Peran akun belum ditetapkan"}
             </h3>
           </div>
         </div>
@@ -207,16 +203,16 @@ const LoginPage = () => {
           onSubmit={handleVerify}
           className="bg-white p-12 rounded-md shadow-2xl flex flex-col gap-4 w-full max-w-md"
         >
-          <h1 className="text-xl font-bold">Verify your account</h1>
+          <h1 className="text-xl font-bold">Verifikasi akun</h1>
 
           <p className="text-sm text-gray-500">
             {verificationMode === "device-trust"
-              ? "Masukkan kode verifikasi yang dikirim ke email kamu"
+              ? "Masukkan kode verifikasi yang dikirim ke email Anda."
               : mfaMethod === "totp"
-                ? "Masukkan kode dari aplikasi authenticator."
+                ? "Masukkan kode dari aplikasi autentikator."
                 : mfaMethod === "phone_code"
                   ? "Masukkan kode verifikasi yang dikirim melalui SMS."
-                  : "Masukkan backup code akun kamu."}
+                  : "Masukkan kode pemulihan akun Anda."}
           </p>
 
           <input
@@ -226,7 +222,7 @@ const LoginPage = () => {
             autoComplete="one-time-code"
             required
             className="p-3 rounded-md ring-1 ring-gray-300"
-            placeholder="Verification code"
+            placeholder="Kode verifikasi"
           />
 
           {formError && <p className="text-xs text-red-400">{formError}</p>}
@@ -236,7 +232,7 @@ const LoginPage = () => {
             disabled={isLoading}
             className="bg-blue-500 text-wrap rounded-md text-sm p-3 disabled:opacity-50"
           >
-            {isLoading ? "Verifying..." : "Verify"}
+            {isLoading ? "Memverifikasi..." : "Verifikasi"}
           </button>
 
           {(verificationMode === "device-trust" ||
@@ -247,7 +243,7 @@ const LoginPage = () => {
               disabled={isLoading}
               className="text-sm text-blue-500"
             >
-              Resend code
+              Kirim ulang kode
             </button>
           )}
 
@@ -261,7 +257,7 @@ const LoginPage = () => {
             }}
             className="text-sm text-gray-500"
           >
-            Back to login
+            Kembali ke halaman masuk
           </button>
         </form>
       ) : (
@@ -271,17 +267,17 @@ const LoginPage = () => {
           className="bg-white p-12 rounded-md shadow-2xl flex flex-col gap-3 w-full max-w-md"
         >
           <h1 className="text-xl font-bold flex items-center gap-2">
-            <Image src="/logo.png" alt="logo" width={24} height={24} />
+            <Image src="/logo.png" alt="Logo sekolah" width={24} height={24} />
             SchoolLama
           </h1>
 
-          <h2 className="text-gray-400">Sign in to your account</h2>
+          <h2 className="text-gray-400">Masuk ke akun Anda</h2>
 
           {formError && <p className="text-sm text-red-400">{formError}</p>}
 
           <div className="flex flex-col gap-2">
             <label htmlFor="username" className="text-xs text-gray-500">
-              Username
+              Nama pengguna
             </label>
 
             <input
@@ -292,19 +288,19 @@ const LoginPage = () => {
               autoCapitalize="username"
               required
               className="p-2 rounded-md ring-1 ring-gray-300"
-              placeholder="Enter your username"
+              placeholder="Masukkan nama pengguna"
             />
 
             {errors.fields.identifier && (
               <p className="text-xs text-red-400">
-                {errors.fields.identifier.message}
+                Nama pengguna tidak valid atau belum terdaftar.
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor="password" className="text-xs text-gray-500">
-              Password
+              Kata sandi
             </label>
 
             <input
@@ -315,12 +311,12 @@ const LoginPage = () => {
               autoComplete="current-password"
               required
               className="p-2 rounded-md ring-1 ring-gray-300"
-              placeholder="Enter your password"
+              placeholder="Masukkan kata sandi"
             />
 
             {errors.fields.password && (
               <p className="text-xs text-red-400">
-                {errors.fields.password.message}
+                Kata sandi yang dimasukkan tidak sesuai.
               </p>
             )}
           </div>
@@ -330,7 +326,7 @@ const LoginPage = () => {
             disabled={isLoading}
             className="bg-blue-500 text-white my-1 rounded-md text-sm p-[10px] disabled:opacity-50"
           >
-            {isLoading ? "Signing in..." : "Sign In"}
+            {isLoading ? "Sedang masuk..." : "Masuk"}
           </button>
         </form>
       )}

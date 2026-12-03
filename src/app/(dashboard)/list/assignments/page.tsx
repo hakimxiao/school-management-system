@@ -16,27 +16,27 @@ const role = await requireRouteAccess("/list/assignments");
 
 const COLUMNS = [
   {
-    header: "Assignment",
+    header: "Tugas",
     accessor: "assignment",
   },
   {
-    header: "Class",
+    header: "Kelas",
     accessor: "class",
   },
   {
-    header: "Teacher",
+    header: "Guru",
     accessor: "teacher",
     className: "hidden md:table-cell",
   },
   {
-    header: "Due Date",
+    header: "Batas pengumpulan",
     accessor: "dueDate",
     className: "hidden md:table-cell",
   },
   ...(role === "admin" || role === "teacher"
     ? [
         {
-          header: "Actions",
+          header: "Aksi",
           accessor: "actions",
         },
       ]
@@ -211,7 +211,7 @@ const AssignmentsListPage = async ({
       {/* TOP */}
       <div className="flex items-center justify-between">
         <h1 className="hidden md:block text-lg font-semibold">
-          All Assignments
+          Daftar Tugas
         </h1>
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
           <TableSearch />
@@ -219,13 +219,13 @@ const AssignmentsListPage = async ({
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
               <Image
                 src="/filter.png"
-                alt="filter-icon"
+                alt="Saring data"
                 width={14}
                 height={14}
               />
             </button>
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="sort-icon" width={14} height={14} />
+              <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
             </button>
             {role === "admin" && <FormModal table="assignment" type="create" />}
           </div>

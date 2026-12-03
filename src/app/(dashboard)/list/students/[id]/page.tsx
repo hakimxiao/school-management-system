@@ -17,7 +17,7 @@ const SingleStudentPage = () => {
             <div className="w-1/3">
               <Image
                 src="https://images.pexels.com/photos/1438081/pexels-photo-1438081.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                alt="teacher-profile"
+                alt="Foto profil"
                 width={144}
                 height={144}
                 className="size-36 rounded-full object-cover "
@@ -25,29 +25,29 @@ const SingleStudentPage = () => {
             </div>
             <div className="w-2/3 flex flex-col justify-between gap-4">
               <div className="flex items-center gap-4">
-                <h1 className="text-xl font-semibold">GELLER</h1>
+                <h1 className="text-xl font-semibold">Profil Siswa</h1>
               </div>
               <p className="text-sm text-gray-500">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit.
+                Informasi siswa dan guru.
               </p>
               <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-medium">
                 <div className="w-full md:w-1/3 lg:w-full 2xl:w-1/3 flex items-center gap-2">
                   <Image
                     src="/blood.png"
-                    alt="blood-type"
+                    alt="Golongan darah"
                     width={14}
                     height={14}
                   />
                   <span>A+</span>
                 </div>
                 <div className="w-full md:w-1/3 lg:w-full 2xl:w-1/3 flex items-center gap-2">
-                  <Image src="/date.png" alt="date" width={14} height={14} />
-                  <span>January 2026</span>
+                  <Image src="/date.png" alt="Tanggal" width={14} height={14} />
+                  <span>Januari 2026</span>
                 </div>
                 <div className="w-full md:w-1/3 lg:w-full 2xl:w-1/3 flex items-center gap-2">
                   <Image
                     src="/mail.png"
-                    alt="mail-logo"
+                    alt="Email"
                     width={14}
                     height={14}
                   />
@@ -56,7 +56,7 @@ const SingleStudentPage = () => {
                 <div className="w-full md:w-1/3 lg:w-full 2xl:w-1/3 flex items-center gap-2">
                   <Image
                     src="/phone.png"
-                    alt="phone-logo"
+                    alt="Telepon"
                     width={14}
                     height={14}
                   />
@@ -79,7 +79,7 @@ const SingleStudentPage = () => {
               />
               <div className="">
                 <h1 className="text-xl font-semibold">90%</h1>
-                <span className="text-sm text-gray-400">Attendance</span>
+                <span className="text-sm text-gray-400">Kehadiran</span>
               </div>
             </div>
             {/* CARD */}
@@ -92,8 +92,8 @@ const SingleStudentPage = () => {
                 className="size-6"
               />
               <div className="">
-                <h1 className="text-xl font-semibold">6th</h1>
-                <span className="text-sm text-gray-400">Grade</span>
+                <h1 className="text-xl font-semibold">6</h1>
+                <span className="text-sm text-gray-400">Tingkat kelas</span>
               </div>
             </div>
             {/* CARD */}
@@ -107,7 +107,7 @@ const SingleStudentPage = () => {
               />
               <div className="">
                 <h1 className="text-xl font-semibold">18</h1>
-                <span className="text-sm text-gray-400">Lessons</span>
+                <span className="text-sm text-gray-400">Jadwal Pelajaran</span>
               </div>
             </div>
             {/* CARD */}
@@ -121,7 +121,7 @@ const SingleStudentPage = () => {
               />
               <div className="">
                 <h1 className="text-xl font-semibold">6A</h1>
-                <span className="text-sm text-gray-400">Class</span>
+                <span className="text-sm text-gray-400">Kelas</span>
               </div>
             </div>
           </div>
@@ -129,7 +129,7 @@ const SingleStudentPage = () => {
 
         {/* BOTTOM */}
         <div className="mt-4 bg-white rounded-md p-4 h-[800px]">
-          <h1 className="">Student&apos;s Schedule</h1>
+          <h1 className="">Jadwal siswa</h1>
           <BigCalendar />
         </div>
       </div>
@@ -137,42 +137,42 @@ const SingleStudentPage = () => {
       {/* RIGHT */}
       <div className="w-full xl:w-1/3 flex flex-col gap-4">
         <div className="bg-white p-4 rounded-md">
-          <h1 className="text-xl font-semibold">Shortcuts</h1>
+          <h1 className="text-xl font-semibold">Tautan cepat</h1>
           <div className="mt-4 flex gap-4 flex-wrap text-xs text-gray-500">
             <Link
               href={`/list/lessons?classId=${2}`}
               prefetch={false}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
-              Student&apos;s Lessons
+              Jadwal Pelajaran Siswa
             </Link>
             <Link
               href={`/list/teachers?classId=${2}`}
               prefetch={false}
               className="p-3 rounded-md bg-lamaPurpleLight"
             >
-              Student&apos;s Teachers
+              Guru di kelas siswa
             </Link>
             <Link
               href={`/list/exams?classId=${2}`}
               prefetch={false}
               className="p-3 rounded-md bg-pink-50"
             >
-              Student&apos;s Exams
+              Ujian Siswa
             </Link>
             <Link
               href={`/list/assignments?classId=${2}`}
               prefetch={false}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
-              Student&apos;s Assignments
+              Tugas Siswa
             </Link>
             <Link
               href={`/list/results?studentId=${"student2"}`}
               prefetch={false}
               className="p-3 rounded-md bg-lamaYellowLight"
             >
-              Student&apos;s Results
+              Nilai Siswa
             </Link>
           </div>
         </div>

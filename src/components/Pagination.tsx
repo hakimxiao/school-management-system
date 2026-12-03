@@ -26,7 +26,7 @@ const Pagination = ({ page, count }: { page: number; count: number }) => {
         onClick={() => changePage(page - 1)}
         disabled={!hasPrev || isNavigating}
       >
-        Prev
+        Sebelumnya
       </button>
       <div className="flex items-center gap-2 text-sm">
         {Array.from(
@@ -52,7 +52,7 @@ const Pagination = ({ page, count }: { page: number; count: number }) => {
         onClick={() => changePage(page + 1)}
         disabled={!hasNext || isNavigating}
       >
-        Next
+        Berikutnya
       </button>
     </div>
   );

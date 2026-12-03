@@ -10,7 +10,7 @@ const ParentPage = async () => {
       {/* LEFT */}
       <div className="w-full xl:w-2/3">
         <div className="h-full bg-white p-4 rounded-md">
-          <h1 className="text-xl font-semibold">Jadwal (Jhon Doe)</h1>
+          <h1 className="text-xl font-semibold">Jadwal Anak</h1>
 
           <BigCalendar />
         </div>

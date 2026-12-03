@@ -13,22 +13,22 @@ const role = await requireRouteAccess("/list/announcements");
 
 const COLUMNS = [
   {
-    header: "Title",
+    header: "Judul",
     accessor: "title",
   },
   {
-    header: "Class",
+    header: "Kelas",
     accessor: "class",
   },
   {
-    header: "Date",
+    header: "Tanggal",
     accessor: "date",
     className: "hidden md:table-cell",
   },
   ...(role === "admin"
     ? [
         {
-          header: "Actions",
+          header: "Aksi",
           accessor: "actions",
         },
       ]
@@ -131,7 +131,7 @@ const AnnouncementsListPage = async ({
       {/* TOP */}
       <div className="flex items-center justify-between">
         <h1 className="hidden md:block text-lg font-semibold">
-          All Announcements
+          Daftar Pengumuman
         </h1>
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
           <TableSearch />
@@ -139,13 +139,13 @@ const AnnouncementsListPage = async ({
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
               <Image
                 src="/filter.png"
-                alt="filter-icon"
+                alt="Saring data"
                 width={14}
                 height={14}
               />
             </button>
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="sort-icon" width={14} height={14} />
+              <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
             </button>
             {role === "admin" && (
               <FormModal table="announcement" type="create" />

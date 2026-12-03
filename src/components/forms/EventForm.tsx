@@ -9,20 +9,20 @@ import Image from "next/image";
 const schema = z.object({
   username: z
     .string()
-    .min(3, { message: "Username must be at least 3 characters long!" })
-    .max(20, "Username must be less than 20 characters!"),
-  email: z.string().email({ message: "Invalid email address!" }),
+    .min(3, { message: "Nama pengguna harus terdiri dari minimal 3 karakter." })
+    .max(20, "Nama pengguna tidak boleh lebih dari 20 karakter."),
+  email: z.string().email({ message: "Format email tidak valid." }),
   password: z
     .string()
-    .min(8, { message: "Password must be at least 3 characters long!" }),
-  firstName: z.string().min(1, { message: "First name is required!" }),
-  lastName: z.string().min(1, { message: "Last name is required!" }),
-  phone: z.string().min(12, { message: "The phone number format is wrong!" }),
-  address: z.string().min(1, { message: "Addres is required!" }),
-  bloodType: z.string().min(1, { message: "Blood type is required!" }),
-  birthday: z.date({ message: "Birthday name is required!" }),
-  sex: z.enum(["male", "female"], { message: "Gender is required!" }),
-  img: z.instanceof(File, { message: "Image is required!" }),
+    .min(8, { message: "Kata sandi harus terdiri dari minimal 8 karakter." }),
+  firstName: z.string().min(1, { message: "Nama depan wajib diisi." }),
+  lastName: z.string().min(1, { message: "Nama belakang wajib diisi." }),
+  phone: z.string().min(12, { message: "Format nomor telepon tidak valid." }),
+  address: z.string().min(1, { message: "Alamat wajib diisi." }),
+  bloodType: z.string().min(1, { message: "Golongan darah wajib diisi." }),
+  birthday: z.date({ message: "Tanggal lahir wajib diisi." }),
+  sex: z.enum(["male", "female"], { message: "Jenis kelamin wajib dipilih." }),
+  img: z.instanceof(File, { message: "Foto wajib diunggah." }),
 });
 
 type Inputs = z.infer<typeof schema>;
@@ -48,13 +48,13 @@ const EventForm = ({
 
   return (
     <form className="flex flex-col gap-8" onSubmit={onSubmit}>
-      <h1 className="text-xl font-semibold">Create a new event</h1>
+      <h1 className="text-xl font-semibold">{type === "create" ? "Tambah agenda" : "Ubah data agenda"}</h1>
       <span className="text-xs text-gray-400 font-medium">
-        Authentication Information
+        Informasi akun
       </span>
       <div className="flex justify-between flex-wrap gap-4">
         <InputField
-          label="Username"
+          label="Nama pengguna"
           name="username"
           defaultValue={data?.username}
           register={register}
@@ -68,7 +68,7 @@ const EventForm = ({
           error={errors.email}
         />
         <InputField
-          label="Password"
+          label="Kata sandi"
           name="password"
           type="password"
           defaultValue={data?.password}
@@ -78,46 +78,46 @@ const EventForm = ({
       </div>
 
       <span className="text-xs text-gray-400 font-medium">
-        Personal Information
+        Informasi pribadi
       </span>
       <div className="flex justify-between flex-wrap gap-4">
         <InputField
-          label="First Name"
+          label="Nama depan"
           name="firstName"
           defaultValue={data?.firstName}
           register={register}
           error={errors.firstName}
         />
         <InputField
-          label="Last Name"
+          label="Nama belakang"
           name="lastName"
           defaultValue={data?.lastName}
           register={register}
           error={errors.lastName}
         />
         <InputField
-          label="Phone"
+          label="Nomor telepon"
           name="phone"
           defaultValue={data?.phone}
           register={register}
           error={errors.phone}
         />
         <InputField
-          label="Address"
+          label="Alamat"
           name="address"
           defaultValue={data?.address}
           register={register}
           error={errors.address}
         />
         <InputField
-          label="Blood Type"
+          label="Golongan darah"
           name="bloodType"
           defaultValue={data?.bloodType}
           register={register}
           error={errors.bloodType}
         />
         <InputField
-          label="Birthday"
+          label="Tanggal lahir"
           name="birthday"
           type="date"
           defaultValue={data?.birthDay}
@@ -125,14 +125,14 @@ const EventForm = ({
           error={errors.birthday}
         />
         <div className="flex flex-col gap-2 w-full md:w-1/4">
-          <label className="text-xs text-gray-500">Gender</label>
+          <label className="text-xs text-gray-500">Jenis kelamin</label>
           <select
             className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
             {...register("sex")}
             defaultValue={data?.sex}
           >
-            <option value="male">Male</option>
-            <option value="female">Female</option>
+            <option value="male">Laki-laki</option>
+            <option value="female">Perempuan</option>
           </select>
           {errors.sex?.message && (
             <p className="text-xs text-red-400">{errors.sex?.message}</p>
@@ -145,11 +145,11 @@ const EventForm = ({
           >
             <Image
               src="/upload.png"
-              alt="upload-image"
+              alt="Unggah foto"
               width={28}
               height={28}
             />
-            <span>Upload a foto</span>
+            <span>Unggah foto</span>
           </label>
           <input type="file" {...register("img")} className="hidden" id="img" />
           {errors.img?.message && (
@@ -159,7 +159,7 @@ const EventForm = ({
       </div>
 
       <button className="bg-blue-400 hover:bg-blue-700 text-white p-2 rounded-md">
-        {type === "create" ? "Create" : "Update"}
+        {type === "create" ? "Tambah" : "Simpan perubahan"}
       </button>
     </form>
   );

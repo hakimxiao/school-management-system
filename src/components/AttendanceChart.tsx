@@ -15,32 +15,32 @@ import {
 
 const data = [
   {
-    name: "Mon",
+    name: "Sen",
     present: 60,
     absent: 40,
   },
   {
-    name: "Tue",
+    name: "Sel",
     present: 70,
     absent: 60,
   },
   {
-    name: "Wed",
+    name: "Rab",
     present: 65,
     absent: 35,
   },
   {
-    name: "Thu",
+    name: "Kam",
     present: 70,
     absent: 50,
   },
   {
-    name: "Fri",
+    name: "Jum",
     present: 20,
     absent: 60,
   },
   {
-    name: "Sat",
+    name: "Sab",
     present: 90,
     absent: 0,
   },
@@ -50,7 +50,7 @@ const AttendanceChart = () => {
   return (
     <div className="bg-white rounded-lg p-4 h-full">
       <div className="flex justify-between items-center">
-        <h1 className="text-lg font-semibold">Attendance</h1>
+        <h1 className="text-lg font-semibold">Kehadiran</h1>
         <Image src="/moreDark.png" alt="" width={20} height={20} />
       </div>
 
@@ -80,12 +80,14 @@ const AttendanceChart = () => {
           />
           <Bar
             dataKey="present"
+            name="Hadir"
             fill="#FAE27C"
             legendType="circle"
             radius={[10, 10, 0, 0]}
           />
           <Bar
             dataKey="absent"
+            name="Tidak hadir"
             fill="#C3EBFA"
             legendType="circle"
             radius={[10, 10, 0, 0]}
