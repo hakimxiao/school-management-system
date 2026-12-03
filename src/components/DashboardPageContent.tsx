@@ -1,27 +1,25 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useDashboardNavigation } from "@/components/DashboardNavigation";
-import ListSkeleton from "@/components/ListSkeleton";
 
+/**
+ * Scopes transition pending state strictly to the main right-side page content,
+ * leaving the sidebar and top navbar unaffected.
+ */
 export default function DashboardPageContent({
   children,
 }: {
   children: ReactNode;
 }) {
-  const pathname = usePathname();
   const { isNavigating } = useDashboardNavigation();
-
-  const showListSkeleton = isNavigating && pathname.startsWith("/list/");
 
   return (
     <div
-      className={`relative min-h-0 flex-1 transition-opacity duration-200 ${isNavigating ? "opacity-70" : "opacity-100"}`}
+      className={`relative min-h-0 flex-1 ${isNavigating ? "pointer-events-none opacity-60" : ""}`}
       aria-busy={isNavigating}
-      inert={isNavigating || undefined}
     >
-      {showListSkeleton ? <ListSkeleton /> : children}
+      {children}
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 import type { UserRole } from "@/lib/route-access";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import DashboardLink from "@/components/DashboardLink";
 
 const menuItems = [
   {
@@ -140,10 +140,11 @@ const NavMenu = ({ role }: { role: UserRole }) => {
                 (href !== `/${role}` && pathname.startsWith(`${href}/`));
 
               return (
-                <DashboardLink
+                <Link
                   key={item.label}
                   href={href}
-                  isActive={isActive}
+                  prefetch={false}
+                  aria-current={isActive ? "page" : undefined}
                   className={`flex items-center justify-center gap-4 rounded-md md:px-2 lg:justify-start ${role === "admin" ? "py-[3px]" : "py-2"} ${isActive ? "bg-sky-100 font-semibold text-sky-800 ring-1 ring-sky-200" : "text-gray-500 hover:bg-lamaSkyLight"}`}
                 >
                   <Image
@@ -153,7 +154,7 @@ const NavMenu = ({ role }: { role: UserRole }) => {
                     height={20}
                   />
                   <span className="hidden lg:block">{item.label}</span>
-                </DashboardLink>
+                </Link>
               );
             }
           })}

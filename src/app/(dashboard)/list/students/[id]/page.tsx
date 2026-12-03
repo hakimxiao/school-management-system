@@ -1,8 +1,8 @@
 import Announcements from "@/components/Announcements";
-import DashboardLink from "@/components/DashboardLink";
 import BigCalendar from "@/components/BigCalendar";
 import Performance from "@/components/Performance";
 import Image from "next/image";
+import Link from "next/link";
 import React from "react";
 
 const SingleStudentPage = () => {
@@ -139,36 +139,41 @@ const SingleStudentPage = () => {
         <div className="bg-white p-4 rounded-md">
           <h1 className="text-xl font-semibold">Shortcuts</h1>
           <div className="mt-4 flex gap-4 flex-wrap text-xs text-gray-500">
-            <DashboardLink
+            <Link
               href={`/list/lessons?classId=${2}`}
+              prefetch={false}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
               Student&apos;s Lessons
-            </DashboardLink>
-            <DashboardLink
+            </Link>
+            <Link
               href={`/list/teachers?classId=${2}`}
+              prefetch={false}
               className="p-3 rounded-md bg-lamaPurpleLight"
             >
               Student&apos;s Teachers
-            </DashboardLink>
-            <DashboardLink
+            </Link>
+            <Link
               href={`/list/exams?classId=${2}`}
+              prefetch={false}
               className="p-3 rounded-md bg-pink-50"
             >
               Student&apos;s Exams
-            </DashboardLink>
-            <DashboardLink
+            </Link>
+            <Link
               href={`/list/assignments?classId=${2}`}
+              prefetch={false}
               className="p-3 rounded-md bg-lamaSkyLight"
             >
               Student&apos;s Assignments
-            </DashboardLink>
-            <DashboardLink
+            </Link>
+            <Link
               href={`/list/results?studentId=${"student2"}`}
+              prefetch={false}
               className="p-3 rounded-md bg-lamaYellowLight"
             >
               Student&apos;s Results
-            </DashboardLink>
+            </Link>
           </div>
         </div>
         <Performance />
