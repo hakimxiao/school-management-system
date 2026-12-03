@@ -5,11 +5,12 @@ import TableSearch from "@/components/TableSearch";
 import Image from "next/image";
 import Link from "next/link";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
-import type { UserRole } from "@/lib/route-access";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { and, or } from "@prisma/orm-postgres/orm-client";
+
+const role = await requireRouteAccess("/list/teachers");
 
 const COLUMNS = [
   {
@@ -41,10 +42,7 @@ const COLUMNS = [
     accessor: "address",
     className: "hidden lg:table-cell",
   },
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin" ? [{ header: "Actions", accessor: "actions" }] : []),
 ];
 
 const getTeachersQuery = () =>
@@ -56,7 +54,7 @@ const getTeachersQuery = () =>
 
 type TeacherListItem = ResultType<ReturnType<typeof getTeachersQuery>>;
 
-const renderRow = (item: TeacherListItem, role: UserRole) => (
+const renderRow = (item: TeacherListItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -81,9 +79,9 @@ const renderRow = (item: TeacherListItem, role: UserRole) => (
       {item.subjects.map((s) => s.subject.name).join(",")}
     </td>
     <td className="hidden md:table-cell">
-      {Array.from(new Set(item.lessons.map((lesson) => lesson.class.name))).join(
-        ", ",
-      )}
+      {Array.from(
+        new Set(item.lessons.map((lesson) => lesson.class.name)),
+      ).join(", ")}
     </td>
     <td className="hidden md:table-cell">{item.phone}</td>
     <td className="hidden md:table-cell">{item.address}</td>
@@ -94,7 +92,12 @@ const renderRow = (item: TeacherListItem, role: UserRole) => (
           prefetch={false}
           className="flex size-7 items-center justify-center rounded-full bg-lamaSky"
         >
-          <Image src="/view.png" alt="Lihat detail guru" width={16} height={16} />
+          <Image
+            src="/view.png"
+            alt="Lihat detail guru"
+            width={16}
+            height={16}
+          />
         </Link>
         {role === "admin" && <FormModal table="teacher" type="delete" />}
       </div>
@@ -107,8 +110,6 @@ const TeachersListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/teachers");
-
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -214,7 +215,7 @@ const TeachersListPage = async ({
       {/* LIST */}
       <Table
         columns={COLUMNS}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
 

@@ -10,6 +10,8 @@ import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { UserRole } from "@/lib/route-access";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
+const role = await requireRouteAccess("/list/classes");
+
 const COLUMNS = [
   {
     header: "Class Name",
@@ -30,10 +32,14 @@ const COLUMNS = [
     accessor: "supervisor",
     className: "hidden md:table-cell",
   },
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin"
+    ? [
+        {
+          header: "Actions",
+          accessor: "actions",
+        },
+      ]
+    : []),
 ];
 
 const getClassesQuery = () =>
@@ -70,8 +76,6 @@ const ClassesListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/classes");
-
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 

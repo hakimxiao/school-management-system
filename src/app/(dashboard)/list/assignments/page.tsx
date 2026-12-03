@@ -7,8 +7,12 @@ import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { db } from "../../../../../prisma/db";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { UserRole } from "@/lib/route-access";
-import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import {
+  currentUserId,
+  requireRouteAccess,
+} from "@/lib/auth/require-route-access";
+
+const role = await requireRouteAccess("/list/assignments");
 
 const COLUMNS = [
   {
@@ -29,10 +33,14 @@ const COLUMNS = [
     accessor: "dueDate",
     className: "hidden md:table-cell",
   },
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin" || role === "teacher"
+    ? [
+        {
+          header: "Actions",
+          accessor: "actions",
+        },
+      ]
+    : []),
 ];
 
 const getAssignmentsQuery = () =>
@@ -42,7 +50,7 @@ const getAssignmentsQuery = () =>
 
 type AssignmentListItem = ResultType<ReturnType<typeof getAssignmentsQuery>>;
 
-const renderRow = (item: AssignmentListItem, role: UserRole) => (
+const renderRow = (item: AssignmentListItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -57,11 +65,11 @@ const renderRow = (item: AssignmentListItem, role: UserRole) => (
     </td>
     <td>
       <div className="flex items-center gap-2">
-        {role === "admin" && (
-          <>
+        {(role === "admin" || role === "teacher") && (
+          <div>
             <FormModal table="assignment" type="update" data={item} />
             <FormModal table="assignment" type="delete" id={item.id} />
-          </>
+          </div>
         )}
       </div>
     </td>
@@ -73,8 +81,6 @@ const AssignmentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/assignments");
-
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -110,8 +116,12 @@ const AssignmentsListPage = async ({
 
   const [data, count] = await db.transaction(async (tx) => {
     const assignments = tx.orm.public.Assignment;
+    const hasRoleFilter = role !== "admin";
     const hasFilters =
-      classId !== undefined || teacherId !== undefined || search !== undefined;
+      classId !== undefined ||
+      teacherId !== undefined ||
+      search !== undefined ||
+      hasRoleFilter;
 
     const assignmentQuery = hasFilters
       ? assignments.where((assignment) => {
@@ -136,6 +146,40 @@ const AssignmentsListPage = async ({
                 ),
               ),
             );
+          }
+
+          switch (role) {
+            case "admin":
+              break;
+            case "teacher":
+              filters.push(
+                assignment.lesson.some((lesson) =>
+                  lesson.teacherId.eq(currentUserId!),
+                ),
+              );
+              break;
+            case "student":
+              filters.push(
+                assignment.lesson.some((lesson) =>
+                  lesson.class.some((classRow) =>
+                    classRow.students.some((student) =>
+                      student.id.eq(currentUserId!),
+                    ),
+                  ),
+                ),
+              );
+              break;
+            case "parent":
+              filters.push(
+                assignment.lesson.some((lesson) =>
+                  lesson.class.some((classRow) =>
+                    classRow.students.some((student) =>
+                      student.parentId.eq(currentUserId!),
+                    ),
+                  ),
+                ),
+              );
+              break;
           }
 
           if (filters.length === 1) {
@@ -191,7 +235,7 @@ const AssignmentsListPage = async ({
       {/* LIST */}
       <Table
         columns={COLUMNS}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
 

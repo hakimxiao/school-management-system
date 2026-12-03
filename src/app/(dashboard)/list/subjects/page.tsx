@@ -6,7 +6,6 @@ import Image from "next/image";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { UserRole } from "@/lib/route-access";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const getSubjectQuery = () =>
@@ -15,6 +14,8 @@ const getSubjectQuery = () =>
   );
 
 type SubjectListItem = ResultType<ReturnType<typeof getSubjectQuery>>;
+
+const role = await requireRouteAccess("/list/subjects");
 
 const COLUMNS = [
   {
@@ -26,13 +27,10 @@ const COLUMNS = [
     accessor: "teachers",
     className: "hidden md:table-cell",
   },
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin" ? [{ header: "Actions", accessor: "actions" }] : []),
 ];
 
-const renderRow = (item: SubjectListItem, role: UserRole) => (
+const renderRow = (item: SubjectListItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -64,8 +62,6 @@ const SubjectsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/subjects");
-
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -135,7 +131,7 @@ const SubjectsListPage = async ({
       {/* LIST */}
       <Table
         columns={COLUMNS}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
 

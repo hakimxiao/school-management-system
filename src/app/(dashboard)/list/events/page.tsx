@@ -6,9 +6,13 @@ import Image from "next/image";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { db } from "../../../../../prisma/db";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { and } from "@prisma/orm-postgres/orm-client";
-import { UserRole } from "@/lib/route-access";
-import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import { and, or } from "@prisma/orm-postgres/orm-client";
+import {
+  currentUserId,
+  requireRouteAccess,
+} from "@/lib/auth/require-route-access";
+
+const role = await requireRouteAccess("/list/events");
 
 const COLUMNS = [
   {
@@ -34,18 +38,21 @@ const COLUMNS = [
     accessor: "endTime",
     className: "hidden md:table-cell",
   },
-
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin"
+    ? [
+        {
+          header: "Actions",
+          accessor: "actions",
+        },
+      ]
+    : []),
 ];
 
 const getEventsQuery = () => db.orm.public.Event.include("class");
 
 type LisetEventsItem = ResultType<ReturnType<typeof getEventsQuery>>;
 
-const renderRow = (item: LisetEventsItem, role: UserRole) => (
+const renderRow = (item: LisetEventsItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -85,8 +92,6 @@ const EventsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/events");
-
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -104,14 +109,38 @@ const EventsListPage = async ({
 
   const [data, count] = await db.transaction(async (tx) => {
     const events = tx.orm.public.Event;
-    const hashFilter = search !== undefined;
+    const hasRoleFilter = role !== "admin";
+    const hasFilters = search !== undefined || hasRoleFilter;
 
-    const eventsQuery = hashFilter
+    const eventsQuery = hasFilters
       ? events.where((event) => {
           const filters = [];
 
           if (search !== undefined) {
             filters.push(event.title.like(`%${search}%`));
+          }
+
+          if (role !== "admin") {
+            const roleCondition =
+              role === "teacher"
+                ? event.class.some((classRow) =>
+                    classRow.lessons.some((lesson) =>
+                      lesson.teacherId.eq(currentUserId!),
+                    ),
+                  )
+                : role === "student"
+                  ? event.class.some((classRow) =>
+                      classRow.students.some((student) =>
+                        student.id.eq(currentUserId!),
+                      ),
+                    )
+                  : event.class.some((classRow) =>
+                      classRow.students.some((student) =>
+                        student.parentId.eq(currentUserId!),
+                      ),
+                    );
+
+            filters.push(or(event.classId.eq(null), roleCondition));
           }
 
           if (filters.length === 1) {
@@ -163,7 +192,7 @@ const EventsListPage = async ({
       {/* LIST */}
       <Table
         columns={COLUMNS}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
 

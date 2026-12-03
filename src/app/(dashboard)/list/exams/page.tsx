@@ -7,8 +7,12 @@ import { and, or } from "@prisma/orm-postgres/orm-client";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { db } from "../../../../../prisma/db";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { UserRole } from "@/lib/route-access";
-import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import {
+  currentUserId,
+  requireRouteAccess,
+} from "@/lib/auth/require-route-access";
+
+const role = await requireRouteAccess("/list/exams");
 
 const COLUMNS = [
   {
@@ -29,10 +33,14 @@ const COLUMNS = [
     accessor: "date",
     className: "hidden md:table-cell",
   },
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin"
+    ? [
+        {
+          header: "Actions",
+          accessor: "actions",
+        },
+      ]
+    : []),
 ];
 
 const getExamsQuery = () =>
@@ -42,7 +50,7 @@ const getExamsQuery = () =>
 
 type ExamListItem = ResultType<ReturnType<typeof getExamsQuery>>;
 
-const renderRow = (item: ExamListItem, role: UserRole) => (
+const renderRow = (item: ExamListItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -75,8 +83,6 @@ const ExamsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/exams");
-
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -111,8 +117,12 @@ const ExamsListPage = async ({
 
   const [data, count] = await db.transaction(async (tx) => {
     const exams = tx.orm.public.Exam;
+    const hasRoleFilter = role !== "admin";
     const hasFilters =
-      classId !== undefined || teacherId !== undefined || search !== undefined;
+      classId !== undefined ||
+      teacherId !== undefined ||
+      search !== undefined ||
+      hasRoleFilter;
 
     const examQuery = hasFilters
       ? exams.where((exam) => {
@@ -137,6 +147,40 @@ const ExamsListPage = async ({
                 ),
               ),
             );
+          }
+
+          switch (role) {
+            case "admin":
+              break;
+            case "teacher":
+              filters.push(
+                exam.lesson.some((lesson) =>
+                  lesson.teacherId.eq(currentUserId!),
+                ),
+              );
+              break;
+            case "student":
+              filters.push(
+                exam.lesson.some((lesson) =>
+                  lesson.class.some((classRow) =>
+                    classRow.students.some((student) =>
+                      student.id.eq(currentUserId!),
+                    ),
+                  ),
+                ),
+              );
+              break;
+            case "parent":
+              filters.push(
+                exam.lesson.some((lesson) =>
+                  lesson.class.some((classRow) =>
+                    classRow.students.some((student) =>
+                      student.parentId.eq(currentUserId!),
+                    ),
+                  ),
+                ),
+              );
+              break;
           }
 
           if (filters.length === 1) {
@@ -190,7 +234,7 @@ const ExamsListPage = async ({
       {/* LIST */}
       <Table
         columns={COLUMNS}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
 

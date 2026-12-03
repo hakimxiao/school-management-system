@@ -6,7 +6,12 @@ import Image from "next/image";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { and, or } from "@prisma/orm-postgres/orm-client";
-import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import {
+  currentUserId,
+  requireRouteAccess,
+} from "@/lib/auth/require-route-access";
+
+const role = await requireRouteAccess("/list/results");
 
 const COLUMNS = [
   {
@@ -88,8 +93,6 @@ const ResultsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  await requireRouteAccess("/list/results");
-
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -113,7 +116,9 @@ const ResultsListPage = async ({
 
   const [data, count] = await db.transaction(async (tx) => {
     const results = tx.orm.public.Result;
-    const hasFilters = studentId !== undefined || search !== undefined;
+    const hasRoleFilter = role !== "admin";
+    const hasFilters =
+      studentId !== undefined || search !== undefined || hasRoleFilter;
 
     const resultsQuery = hasFilters
       ? results.where((result) => {
@@ -138,6 +143,37 @@ const ResultsListPage = async ({
                 ),
               ),
             );
+          }
+
+          switch (role) {
+            case "admin":
+              break;
+            case "teacher":
+              filters.push(
+                or(
+                  result.exam.some((exam) =>
+                    exam.lesson.some((lesson) =>
+                      lesson.teacherId.eq(currentUserId!),
+                    ),
+                  ),
+                  result.assignment.some((assignment) =>
+                    assignment.lesson.some((lesson) =>
+                      lesson.teacherId.eq(currentUserId!),
+                    ),
+                  ),
+                ),
+              );
+              break;
+            case "student":
+              filters.push(result.studentId.eq(currentUserId!));
+              break;
+            case "parent":
+              filters.push(
+                result.student.some((student) =>
+                  student.parentId.eq(currentUserId!),
+                ),
+              );
+              break;
           }
 
           if (filters.length === 1) {

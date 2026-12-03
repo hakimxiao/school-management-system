@@ -7,12 +7,13 @@ import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { or } from "@prisma/orm-postgres/orm-client";
-import { UserRole } from "@/lib/route-access";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const getParentQuery = () => db.orm.public.Parent.include("students");
 
 type ParentListItem = ResultType<ReturnType<typeof getParentQuery>>;
+
+const role = await requireRouteAccess("/list/parents");
 
 const COLUMNS = [
   {
@@ -35,13 +36,17 @@ const COLUMNS = [
     accessor: "address",
     className: "hidden lg:table-cell",
   },
-  {
-    header: "Actions",
-    accessor: "actions",
-  },
+  ...(role === "admin"
+    ? [
+        {
+          header: "Actions",
+          accessor: "actions",
+        },
+      ]
+    : []),
 ];
 
-const renderRow = (item: ParentListItem, role: UserRole) => (
+const renderRow = (item: ParentListItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -78,8 +83,6 @@ const ParentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/parents");
-
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -153,7 +156,7 @@ const ParentsListPage = async ({
       {/* LIST */}
       <Table
         columns={COLUMNS}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
 

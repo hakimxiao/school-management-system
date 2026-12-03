@@ -9,7 +9,8 @@ import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
-import { UserRole } from "@/lib/route-access";
+
+const role = await requireRouteAccess("/list/students");
 
 // Query ini menentukan relasi yang dibutuhkan setiap baris tabel.
 const getStudentsQuery = () =>
@@ -17,7 +18,32 @@ const getStudentsQuery = () =>
 
 type StudentListItem = ResultType<ReturnType<typeof getStudentsQuery>>;
 
-const renderRow = (item: StudentListItem, role: UserRole) => (
+const columns = [
+  { header: "Info", accessor: "info" },
+  {
+    header: "Student ID",
+    accessor: "studentId",
+    className: "hidden md:table-cell",
+  },
+  {
+    header: "Grade",
+    accessor: "grade",
+    className: "hidden md:table-cell",
+  },
+  {
+    header: "Phone",
+    accessor: "phone",
+    className: "hidden lg:table-cell",
+  },
+  {
+    header: "Address",
+    accessor: "address",
+    className: "hidden lg:table-cell",
+  },
+  ...(role === "admin" ? [{ header: "Actions", accessor: "actions" }] : []),
+];
+
+const renderRow = (item: StudentListItem) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -48,7 +74,12 @@ const renderRow = (item: StudentListItem, role: UserRole) => (
           prefetch={false}
           className="flex size-7 items-center justify-center rounded-full bg-lamaSky"
         >
-          <Image src="/view.png" alt="Lihat detail murid" width={16} height={16} />
+          <Image
+            src="/view.png"
+            alt="Lihat detail murid"
+            width={16}
+            height={16}
+          />
         </Link>
         {role === "admin" && (
           <FormModal table="student" type="delete" id={item.id} />
@@ -63,35 +94,8 @@ const StudentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
-  const role = await requireRouteAccess("/list/students");
-
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
-
-  const columns = [
-    { header: "Info", accessor: "info" },
-    {
-      header: "Student ID",
-      accessor: "studentId",
-      className: "hidden md:table-cell",
-    },
-    {
-      header: "Grade",
-      accessor: "grade",
-      className: "hidden md:table-cell",
-    },
-    {
-      header: "Phone",
-      accessor: "phone",
-      className: "hidden lg:table-cell",
-    },
-    {
-      header: "Address",
-      accessor: "address",
-      className: "hidden lg:table-cell",
-    },
-    ...(role === "admin" ? [{ header: "Actions", accessor: "actions" }] : []),
-  ];
 
   // Baca dan validasi filter dari URL.
   let teacherId: string | undefined;
@@ -202,7 +206,7 @@ const StudentsListPage = async ({
 
       <Table
         columns={columns}
-        renderRow={(item) => renderRow(item, role)}
+        renderRow={(item) => renderRow(item)}
         data={data}
       />
       <Pagination page={currentPage} count={count} />

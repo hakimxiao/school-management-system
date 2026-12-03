@@ -7,11 +7,14 @@ import {
 } from "../route-access";
 import { redirect } from "next/navigation";
 
+const { isAuthenticated, redirectToSignIn, sessionClaims, userId } =
+  await auth();
+
+export const currentUserId = userId;
+
 export async function requireRouteAccess(
   routeKey: RouteAccessKey,
 ): Promise<UserRole> {
-  const { isAuthenticated, redirectToSignIn, sessionClaims } = await auth();
-
   if (!isAuthenticated) return redirectToSignIn();
 
   const role = sessionClaims.metadata?.role;
