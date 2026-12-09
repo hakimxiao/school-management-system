@@ -7,7 +7,7 @@ const UserCard = async ({
   type: "admin" | "teacher" | "student" | "parent";
 }) => {
   const labels: Record<typeof type, string> = {
-    admin: "Admini",
+    admin: "Admin",
     student: "Siswa",
     teacher: "Guru",
     parent: "Orang Tua",

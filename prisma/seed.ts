@@ -1,64 +1,265 @@
-import 'dotenv/config';
-import postgres from '@prisma/orm-postgres/runtime';
-import { contractFromJson } from '@prisma/orm-postgres/static';
-import type { Contract } from './contract.d';
-import contractJson from './contract.json' with { type: 'json' };
+import "dotenv/config";
+import postgres from "@prisma/orm-postgres/runtime";
+import { contractFromJson } from "@prisma/orm-postgres/static";
+import type { Contract } from "./contract.d";
+import contractJson from "./contract.json" with { type: "json" };
 
 const contract = contractFromJson<Contract>(contractJson);
-const db = postgres({ contract, url: process.env['DATABASE_URL'] });
+const db = postgres({ contract, url: process.env["DATABASE_URL"] });
 
-const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'] as const;
+// ENUM DAY
+const days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"] as const;
+
+// SUBJECT
 const subjects = [
-  'Mathematics',
-  'Science',
-  'English',
-  'History',
-  'Geography',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'Computer Science',
-  'Art',
+  "Matematika",
+  "Ilmu Pengetahuan Alam",
+  "Bahasa Inggris",
+  "Sejarah",
+  "Geografi",
+  "Fisika",
+  "Kimia",
+  "Biologi",
+  "Informatika",
+  "Seni Budaya",
+] as const;
+
+// TEACHER DATA
+const teacherData = [
+  { name: "Siti", surname: "Rahmawati" },
+  { name: "Ahmad", surname: "Fauzan" },
+  { name: "Dewi", surname: "Lestari" },
+  { name: "Budi", surname: "Santoso" },
+  { name: "Nur", surname: "Aisyah" },
+  { name: "Rudi", surname: "Hartono" },
+  { name: "Fitri", surname: "Handayani" },
+  { name: "Dedi", surname: "Kurniawan" },
+  { name: "Rina", surname: "Marlina" },
+  { name: "Agus", surname: "Setiawan" },
+  { name: "Yuliana", surname: "Putri" },
+  { name: "Hendra", surname: "Saputra" },
+  { name: "Sri", surname: "Wahyuni" },
+  { name: "Fajar", surname: "Pratama" },
+  { name: "Nita", surname: "Puspitasari" },
+];
+
+// PARENT DATA
+const parentData = [
+  { name: "Nurhayati", surname: "Sari" },
+  { name: "Mulyadi", surname: "Santoso" },
+  { name: "Rina", surname: "Marlina" },
+  { name: "Hendra", surname: "Wijaya" },
+  { name: "Sri", surname: "Wahyuni" },
+  { name: "Eko", surname: "Prasetyo" },
+  { name: "Yuni", surname: "Astuti" },
+  { name: "Dedi", surname: "Kurniawan" },
+  { name: "Fitri", surname: "Handayani" },
+  { name: "Agus", surname: "Setiawan" },
+  { name: "Ratna", surname: "Puspita" },
+  { name: "Bambang", surname: "Saputra" },
+  { name: "Lilis", surname: "Suryani" },
+  { name: "Irwan", surname: "Firmansyah" },
+  { name: "Nurlaila", surname: "Hidayat" },
+  { name: "Taufik", surname: "Ramadhan" },
+  { name: "Desi", surname: "Anggraini" },
+  { name: "Ridwan", surname: "Hakim" },
+  { name: "Wulan", surname: "Permata" },
+  { name: "Joko", surname: "Susanto" },
+  { name: "Melati", surname: "Putri" },
+  { name: "Arman", surname: "Maulana" },
+  { name: "Siti", surname: "Aisyah" },
+  { name: "Rudi", surname: "Hartono" },
+  { name: "Yuliana", surname: "Lestari" },
+];
+
+// STUDENT DATA
+const studentData = [
+  { name: "Aulia", surname: "Safitri" },
+  { name: "Rizky", surname: "Ramadhan" },
+  { name: "Nabila", surname: "Putri" },
+  { name: "Muhammad", surname: "Arkan" },
+  { name: "Zahra", surname: "Azzahra" },
+  { name: "Farhan", surname: "Akbar" },
+  { name: "Salsabila", surname: "Nanda" },
+  { name: "Aditya", surname: "Pratama" },
+  { name: "Kayla", surname: "Maharani" },
+  { name: "Fikri", surname: "Hidayat" },
+  { name: "Anindya", surname: "Permata" },
+  { name: "Dimas", surname: "Saputra" },
+  { name: "Raisa", surname: "Amelia" },
+  { name: "Ilham", surname: "Maulana" },
+  { name: "Citra", surname: "Lestari" },
+  { name: "Bagas", surname: "Firmansyah" },
+  { name: "Syifa", surname: "Nurhaliza" },
+  { name: "Alif", surname: "Rahman" },
+  { name: "Tiara", surname: "Anjani" },
+  { name: "Rafi", surname: "Kurniawan" },
+  { name: "Hana", surname: "Aprilia" },
+  { name: "Galih", surname: "Prakoso" },
+  { name: "Amira", surname: "Khairunnisa" },
+  { name: "Reza", surname: "Pahlevi" },
+  { name: "Putri", surname: "Wulandari" },
+  { name: "Yoga", surname: "Pratama" },
+  { name: "Najwa", surname: "Aulia" },
+  { name: "Kevin", surname: "Setiawan" },
+  { name: "Intan", surname: "Puspita" },
+  { name: "Zidan", surname: "Alfarizi" },
+  { name: "Laila", surname: "Fitria" },
+  { name: "Arya", surname: "Nugraha" },
+  { name: "Dinda", surname: "Oktaviani" },
+  { name: "Rendra", surname: "Saputra" },
+  { name: "Vania", surname: "Oktavia" },
+  { name: "Hafiz", surname: "Firmansyah" },
+  { name: "Salma", surname: "Nurfadila" },
+  { name: "Bima", surname: "Aditya" },
+  { name: "Rania", surname: "Safira" },
+  { name: "Aldi", surname: "Pratama" },
+  { name: "Mutiara", surname: "Salsabila" },
+  { name: "Naufal", surname: "Hakim" },
+  { name: "Yasmin", surname: "Zahra" },
+  { name: "Ardiansyah", surname: "Putra" },
+  { name: "Fathia", surname: "Rahma" },
+  { name: "Gilang", surname: "Ramadhan" },
+  { name: "Nadia", surname: "Kurniasih" },
+  { name: "Rangga", surname: "Wijaya" },
+  { name: "Nadira", surname: "Putri" },
+  { name: "Daffa", surname: "Alamsyah" },
+];
+
+// ALAMAT
+const addresses = [
+  "Kecamatan Ilir Timur I, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Ilir Timur II, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Ilir Timur III, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Ilir Barat I, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Ilir Barat II, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Seberang Ulu I, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Seberang Ulu II, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Sukarami, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Sako, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Kalidoni, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Kemuning, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Bukit Kecil, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Gandus, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Kertapati, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Plaju, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Alang-Alang Lebar, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Sematang Borang, Kota Palembang, Sumatera Selatan",
+  "Kecamatan Jakabaring, Kota Palembang, Sumatera Selatan",
+];
+
+// GOLONGAN DARAH
+const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "O+", "O-"] as const;
+
+// EVENT DATA
+const eventData = [
+  {
+    title: "Upacara Peringatan Hari Pendidikan Nasional",
+    description:
+      "Pelaksanaan upacara bersama untuk memperingati Hari Pendidikan Nasional dan meningkatkan semangat belajar peserta didik.",
+  },
+  {
+    title: "Pekan Literasi Sekolah",
+    description:
+      "Kegiatan membaca buku, bercerita, dan presentasi untuk meningkatkan kemampuan literasi siswa.",
+  },
+  {
+    title: "Kegiatan Kebersihan Lingkungan Sekolah",
+    description:
+      "Kegiatan membersihkan ruang kelas dan lingkungan sekolah untuk membentuk kebiasaan hidup bersih dan sehat.",
+  },
+  {
+    title: "Pemeriksaan Kesehatan Siswa",
+    description:
+      "Pemeriksaan kesehatan dasar peserta didik melalui kegiatan sekolah bersama petugas kesehatan.",
+  },
+  {
+    title: "Pentas Seni dan Kreativitas Siswa",
+    description:
+      "Kegiatan menampilkan karya seni, kreativitas, dan bakat peserta didik di lingkungan sekolah.",
+  },
+];
+
+// ANNOUNCEMENT DATA
+const announcementData = [
+  {
+    title: "Informasi Jadwal Penilaian Harian",
+    description:
+      "Peserta didik diharapkan mempersiapkan diri untuk mengikuti penilaian harian sesuai jadwal mata pelajaran masing-masing.",
+  },
+  {
+    title: "Pengumpulan Tugas Pembelajaran",
+    description:
+      "Seluruh tugas pembelajaran dikumpulkan sesuai batas waktu yang telah ditentukan oleh guru mata pelajaran.",
+  },
+  {
+    title: "Pengingat Perlengkapan Belajar",
+    description:
+      "Siswa diminta membawa buku pelajaran dan perlengkapan belajar sesuai jadwal kegiatan pembelajaran.",
+  },
+  {
+    title: "Informasi Kegiatan Literasi",
+    description:
+      "Siswa diminta membawa bahan bacaan untuk mendukung kegiatan literasi sekolah.",
+  },
+  {
+    title: "Pemberitahuan Kegiatan Kebersihan",
+    description:
+      "Seluruh siswa diharapkan mengikuti kegiatan kebersihan kelas sesuai pembagian tugas masing-masing.",
+  },
 ];
 
 async function main() {
   // ADMIN
-  await db.orm.public.Admin.create({ id: 'admin1', username: 'admin1' });
-  await db.orm.public.Admin.create({ id: 'admin2', username: 'admin2' });
+  await db.orm.public.Admin.create({
+    id: "admin1",
+    username: "admin1",
+  });
+
+  await db.orm.public.Admin.create({
+    id: "admin2",
+    username: "admin2",
+  });
 
   // GRADE
   for (let i = 1; i <= 6; i++) {
-    await db.orm.public.Grade.create({ level: i });
+    await db.orm.public.Grade.create({
+      level: i,
+    });
   }
 
   // SUBJECT
   for (const name of subjects) {
-    await db.orm.public.Subject.create({ name });
+    await db.orm.public.Subject.create({
+      name,
+    });
   }
 
   // TEACHER
   for (let i = 1; i <= 15; i++) {
+    const teacher = teacherData[i - 1]!;
+
     await db.orm.public.Teacher.create({
       id: `teacher${i}`,
-      username: `teacher${i}`,
-      name: `TName${i}`,
-      surname: `TSurname${i}`,
-      email: `teacher${i}@example.com`,
-      phone: `123-456-789${i}`,
-      address: `Address${i}`,
-      bloodType: 'A+',
-      sex: i % 2 === 0 ? 'MALE' : 'FEMALE',
+      username: `guru${i}`,
+      name: teacher.name,
+      surname: teacher.surname,
+      email: `guru${i}@example.com`,
+      phone: `0812-0001-${String(i).padStart(4, "0")}`,
+      address: addresses[(i - 1) % addresses.length]!,
+      bloodType: bloodTypes[(i - 1) % bloodTypes.length]!,
+      sex: i % 2 === 0 ? "MALE" : "FEMALE",
     });
 
-    // Prisma 8 contract ini memakai model penghubung eksplisit untuk relasi
-    // teacher-subject, bukan `subjects: { connect: ... }`.
+    // RELASI TEACHER - SUBJECT
     await db.orm.public.TeacherSubject.create({
       teacherId: `teacher${i}`,
       subjectId: (i % 10) + 1,
     });
   }
 
-  // CLASS: contract mewajibkan setiap kelas mempunyai supervisor.
+  // CLASS
+  // supervisorId wajib diisi sesuai kontrak Prisma.
   for (let i = 1; i <= 6; i++) {
     await db.orm.public.Class.create({
       name: `${i}A`,
@@ -69,49 +270,57 @@ async function main() {
   }
 
   // LESSON
-  const now = new Date();
-  const startTime = new Date(now);
-  startTime.setHours(startTime.getHours() + 1);
-  const endTime = new Date(now);
-  endTime.setHours(endTime.getHours() + 3);
-
   for (let i = 1; i <= 30; i++) {
+    const startTime = new Date();
+    startTime.setHours(startTime.getHours() + 1);
+
+    const endTime = new Date();
+    endTime.setHours(endTime.getHours() + 3);
+
+    const day = days[Math.floor(Math.random() * days.length)]!;
+    const subjectId = (i % 10) + 1;
+    const classId = (i % 6) + 1;
+
     await db.orm.public.Lesson.create({
-      name: `Lesson${i}`,
-      day: days[Math.floor(Math.random() * days.length)]!,
+      name: `${subjects[subjectId - 1]} - Kelas ${classId}A`,
+      day,
       startTime,
       endTime,
-      subjectId: (i % 10) + 1,
-      classId: (i % 6) + 1,
+      subjectId,
+      classId,
       teacherId: `teacher${(i % 15) + 1}`,
     });
   }
 
   // PARENT
   for (let i = 1; i <= 25; i++) {
+    const parent = parentData[i - 1]!;
+
     await db.orm.public.Parent.create({
       id: `parentId${i}`,
-      username: `parentId${i}`,
-      name: `PName ${i}`,
-      surname: `PSurname ${i}`,
-      email: `parent${i}@example.com`,
-      phone: `123-456-789${i}`,
-      address: `Address${i}`,
+      username: `wali${i}`,
+      name: parent.name,
+      surname: parent.surname,
+      email: `wali${i}@example.com`,
+      phone: `0812-0002-${String(i).padStart(4, "0")}`,
+      address: addresses[(i - 1) % addresses.length]!,
     });
   }
 
   // STUDENT
   for (let i = 1; i <= 50; i++) {
+    const student = studentData[i - 1]!;
+
     await db.orm.public.Student.create({
       id: `student${i}`,
-      username: `student${i}`,
-      name: `SName${i}`,
-      surname: `SSurname ${i}`,
-      email: `student${i}@example.com`,
-      phone: `987-654-321${i}`,
-      address: `Address${i}`,
-      bloodType: 'O-',
-      sex: i % 2 === 0 ? 'MALE' : 'FEMALE',
+      username: `siswa${i}`,
+      name: student.name,
+      surname: student.surname,
+      email: `siswa${i}@example.com`,
+      phone: `0812-0003-${String(i).padStart(4, "0")}`,
+      address: addresses[(i - 1) % addresses.length]!,
+      bloodType: bloodTypes[(i - 1) % bloodTypes.length]!,
+      sex: i % 2 === 0 ? "MALE" : "FEMALE",
       parentId: `parentId${Math.ceil(i / 2) % 25 || 25}`,
       gradeId: (i % 6) + 1,
       classId: (i % 6) + 1,
@@ -120,40 +329,71 @@ async function main() {
 
   // EXAM
   for (let i = 1; i <= 10; i++) {
+    const startTime = new Date();
+    startTime.setHours(startTime.getHours() + 1);
+
+    const endTime = new Date();
+    endTime.setHours(endTime.getHours() + 2);
+
+    const lessonId = (i % 30) + 1;
+    const subjectId = (lessonId % 10) + 1;
+
     await db.orm.public.Exam.create({
-      title: `Exam ${i}`,
+      title: `Penilaian Harian ${subjects[subjectId - 1]}`,
       startTime,
       endTime,
-      lessonId: (i % 30) + 1,
+      lessonId,
     });
   }
 
   // ASSIGNMENT
   for (let i = 1; i <= 10; i++) {
-    const dueDate = new Date(now);
+    const startDate = new Date();
+    startDate.setHours(startDate.getHours() + 1);
+
+    const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + 1);
+
+    const lessonId = (i % 30) + 1;
+    const subjectId = (lessonId % 10) + 1;
+
     await db.orm.public.Assignment.create({
-      title: `Assignment ${i}`,
-      startDate: startTime,
+      title: `Tugas ${subjects[subjectId - 1]} - Latihan ${i}`,
+      startDate,
       dueDate,
-      lessonId: (i % 30) + 1,
+      lessonId,
     });
   }
 
   // RESULT
+  const scores = [88, 92, 79, 85, 90, 87, 94, 81, 89, 76];
+
   for (let i = 1; i <= 10; i++) {
     await db.orm.public.Result.create({
-      score: 90,
+      score: scores[i - 1]!,
       studentId: `student${i}`,
       ...(i <= 5 ? { examId: i } : { assignmentId: i - 5 }),
     });
   }
 
   // ATTENDANCE
+  const attendanceStatuses = [
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+  ];
+
   for (let i = 1; i <= 10; i++) {
     await db.orm.public.Attendance.create({
-      date: now,
-      present: true,
+      date: new Date(),
+      present: attendanceStatuses[i - 1]!,
       studentId: `student${i}`,
       lessonId: (i % 30) + 1,
     });
@@ -161,9 +401,17 @@ async function main() {
 
   // EVENT
   for (let i = 1; i <= 5; i++) {
+    const event = eventData[i - 1]!;
+
+    const startTime = new Date();
+    startTime.setHours(startTime.getHours() + 1);
+
+    const endTime = new Date();
+    endTime.setHours(endTime.getHours() + 2);
+
     await db.orm.public.Event.create({
-      title: `Event ${i}`,
-      description: `Description for Event ${i}`,
+      title: event.title,
+      description: event.description,
       startTime,
       endTime,
       classId: (i % 5) + 1,
@@ -172,20 +420,22 @@ async function main() {
 
   // ANNOUNCEMENT
   for (let i = 1; i <= 5; i++) {
+    const announcement = announcementData[i - 1]!;
+
     await db.orm.public.Announcement.create({
-      title: `Announcement ${i}`,
-      description: `Description for Announcement ${i}`,
-      date: now,
+      title: announcement.title,
+      description: announcement.description,
+      date: new Date(),
       classId: (i % 5) + 1,
     });
   }
 
-  console.log('Seeding completed successfully.');
+  console.log("Seeding berhasil diselesaikan.");
 }
 
 main()
   .catch((error: unknown) => {
-    console.error(error);
+    console.error("Seeding gagal:", error);
     process.exitCode = 1;
   })
   .finally(async () => {
