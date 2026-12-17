@@ -1,164 +1,182 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import Image from "next/image";
+import { submitButtonClass } from "./form-utils";
 
-const schema = z.object({
-  username: z
-    .string()
-    .min(3, { message: "Nama pengguna harus terdiri dari minimal 3 karakter." })
-    .max(20, "Nama pengguna tidak boleh lebih dari 20 karakter."),
-  email: z.string().email({ message: "Format email tidak valid." }),
-  password: z
-    .string()
-    .min(8, { message: "Kata sandi harus terdiri dari minimal 8 karakter." }),
-  firstName: z.string().min(1, { message: "Nama depan wajib diisi." }),
-  lastName: z.string().min(1, { message: "Nama belakang wajib diisi." }),
-  phone: z.string().min(12, { message: "Format nomor telepon tidak valid." }),
-  address: z.string().min(1, { message: "Alamat wajib diisi." }),
-  bloodType: z.string().min(1, { message: "Golongan darah wajib diisi." }),
-  birthday: z.date({ message: "Tanggal lahir wajib diisi." }),
-  sex: z.enum(["male", "female"], { message: "Jenis kelamin wajib dipilih." }),
-  img: z.instanceof(File, { message: "Foto wajib diunggah." }),
+type ParentFormData = {
+  id?: string;
+  username?: string;
+  email?: string | null;
+  name?: string;
+  surname?: string;
+  phone?: string;
+  address?: string | null;
+  students?: Array<{ id: string; name: string; surname: string }>;
+};
+
+const createSchema = (isCreate: boolean) =>
+  z.object({
+    username: z
+      .string()
+      .trim()
+      .min(3, { message: "Nama pengguna minimal 3 karakter." })
+      .max(20, { message: "Nama pengguna maksimal 20 karakter." }),
+    email: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === "" || z.string().email().safeParse(value).success,
+        { message: "Format email tidak valid." },
+      ),
+    password: z
+      .string()
+      .refine((value) => (isCreate ? value.length >= 8 : value === "" || value.length >= 8), {
+        message: "Kata sandi minimal 8 karakter.",
+      }),
+    name: z.string().trim().min(1, { message: "Nama depan wajib diisi." }),
+    surname: z
+      .string()
+      .trim()
+      .min(1, { message: "Nama belakang wajib diisi." }),
+    phone: z
+      .string()
+      .trim()
+      .min(8, { message: "Nomor telepon wajib diisi (minimal 8 karakter)." }),
+    address: z.string().trim(),
+  });
+
+type Inputs = z.infer<ReturnType<typeof createSchema>>;
+
+const getDefaultValues = (data?: ParentFormData): Inputs => ({
+  username: data?.username ?? "",
+  email: data?.email ?? "",
+  password: "",
+  name: data?.name ?? "",
+  surname: data?.surname ?? "",
+  phone: data?.phone ?? "",
+  address: data?.address ?? "",
 });
-
-type Inputs = z.infer<typeof schema>;
 
 const ParentForm = ({
   type,
   data,
 }: {
   type: "create" | "update";
-  data?: any;
+  data?: ParentFormData;
 }) => {
+  const schema = useMemo(() => createSchema(type === "create"), [type]);
+
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<Inputs>({
     resolver: zodResolver(schema),
+    defaultValues: getDefaultValues(data),
   });
 
-  const onSubmit = handleSubmit((data) => {
-    console.log(data);
+  useEffect(() => {
+    reset(getDefaultValues(data));
+  }, [data, type, reset]);
+
+  const studentNames = data?.students
+    ?.map((student) => `${student.name} ${student.surname}`)
+    .join(", ");
+
+  const onSubmit = handleSubmit((formValues) => {
+    console.log({ type, id: data?.id, ...formValues });
   });
 
   return (
-    <form className="flex flex-col gap-8" onSubmit={onSubmit}>
-      <h1 className="text-xl font-semibold">{type === "create" ? "Tambah orang tua" : "Ubah data orang tua"}</h1>
-      <span className="text-xs text-gray-400 font-medium">
-        Informasi akun
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
-        <InputField
-          label="Nama pengguna"
-          name="username"
-          defaultValue={data?.username}
-          register={register}
-          error={errors.username}
-        />
-        <InputField
-          label="Email"
-          name="email"
-          defaultValue={data?.email}
-          register={register}
-          error={errors.email}
-        />
-        <InputField
-          label="Kata sandi"
-          name="password"
-          type="password"
-          defaultValue={data?.password}
-          register={register}
-          error={errors.password}
-        />
-      </div>
+    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
+      <h1 className="pr-8 text-xl font-semibold">
+        {type === "create" ? "Tambah orang tua" : "Ubah data orang tua"}
+      </h1>
 
-      <span className="text-xs text-gray-400 font-medium">
-        Informasi pribadi
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
-        <InputField
-          label="Nama depan"
-          name="firstName"
-          defaultValue={data?.firstName}
-          register={register}
-          error={errors.firstName}
-        />
-        <InputField
-          label="Nama belakang"
-          name="lastName"
-          defaultValue={data?.lastName}
-          register={register}
-          error={errors.lastName}
-        />
-        <InputField
-          label="Nomor telepon"
-          name="phone"
-          defaultValue={data?.phone}
-          register={register}
-          error={errors.phone}
-        />
-        <InputField
-          label="Alamat"
-          name="address"
-          defaultValue={data?.address}
-          register={register}
-          error={errors.address}
-        />
-        <InputField
-          label="Golongan darah"
-          name="bloodType"
-          defaultValue={data?.bloodType}
-          register={register}
-          error={errors.bloodType}
-        />
-        <InputField
-          label="Tanggal lahir"
-          name="birthday"
-          type="date"
-          defaultValue={data?.birthDay}
-          register={register}
-          error={errors.birthday}
-        />
-        <div className="flex flex-col gap-2 w-full md:w-1/4">
-          <label className="text-xs text-gray-500">Jenis kelamin</label>
-          <select
-            className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-            {...register("sex")}
-            defaultValue={data?.sex}
-          >
-            <option value="male">Laki-laki</option>
-            <option value="female">Perempuan</option>
-          </select>
-          {errors.sex?.message && (
-            <p className="text-xs text-red-400">{errors.sex?.message}</p>
-          )}
-        </div>
-        <div className="flex flex-col gap-2 w-full md:w-1/4 justify-center">
-          <label
-            className="text-xs text-gray-500 flex items-center gap-2 cursor-pointer"
-            htmlFor="img"
-          >
-            <Image
-              src="/upload.png"
-              alt="Unggah foto"
-              width={28}
-              height={28}
-            />
-            <span>Unggah foto</span>
-          </label>
-          <input type="file" {...register("img")} className="hidden" id="img" />
-          {errors.img?.message && (
-            <p className="text-xs text-red-400">{errors.img?.message}</p>
-          )}
+      <div className="flex flex-col gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          Informasi akun
+        </span>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <InputField
+            label="Nama pengguna"
+            name="username"
+            register={register}
+            error={errors.username}
+            inputProps={{ placeholder: "Contoh: wali1" }}
+          />
+          <InputField
+            label="Email (opsional)"
+            name="email"
+            type="email"
+            register={register}
+            error={errors.email}
+            inputProps={{ placeholder: "wali@example.com" }}
+          />
+          <InputField
+            label={
+              type === "create" ? "Kata sandi" : "Kata sandi baru (opsional)"
+            }
+            name="password"
+            type="password"
+            register={register}
+            error={errors.password}
+            inputProps={{
+              placeholder:
+                type === "create"
+                  ? "Minimal 8 karakter"
+                  : "Kosongkan jika tidak diubah",
+            }}
+          />
         </div>
       </div>
 
-      <button className="bg-blue-400 hover:bg-blue-700 text-white p-2 rounded-md">
+      <div className="flex flex-col gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          Informasi pribadi
+        </span>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <InputField
+            label="Nama depan"
+            name="name"
+            register={register}
+            error={errors.name}
+          />
+          <InputField
+            label="Nama belakang"
+            name="surname"
+            register={register}
+            error={errors.surname}
+          />
+          <InputField
+            label="Nomor telepon"
+            name="phone"
+            register={register}
+            error={errors.phone}
+            inputProps={{ placeholder: "0812-xxxx-xxxx" }}
+          />
+          <InputField
+            label="Alamat (opsional)"
+            name="address"
+            register={register}
+            error={errors.address}
+            className="sm:col-span-2 lg:col-span-3"
+          />
+        </div>
+      </div>
+
+      {studentNames && (
+        <div className="rounded-md bg-sky-50 px-3 py-2 text-xs text-sky-800">
+          Siswa terkait: <span className="font-medium">{studentNames}</span>
+        </div>
+      )}
+
+      <button type="submit" className={submitButtonClass}>
         {type === "create" ? "Tambah" : "Simpan perubahan"}
       </button>
     </form>

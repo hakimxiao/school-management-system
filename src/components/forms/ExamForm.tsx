@@ -1,164 +1,138 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import Image from "next/image";
+import { formatDateTimeLocalInput, submitButtonClass } from "./form-utils";
 
-const schema = z.object({
-  username: z
-    .string()
-    .min(3, { message: "Nama pengguna harus terdiri dari minimal 3 karakter." })
-    .max(20, "Nama pengguna tidak boleh lebih dari 20 karakter."),
-  email: z.string().email({ message: "Format email tidak valid." }),
-  password: z
-    .string()
-    .min(8, { message: "Kata sandi harus terdiri dari minimal 8 karakter." }),
-  firstName: z.string().min(1, { message: "Nama depan wajib diisi." }),
-  lastName: z.string().min(1, { message: "Nama belakang wajib diisi." }),
-  phone: z.string().min(12, { message: "Format nomor telepon tidak valid." }),
-  address: z.string().min(1, { message: "Alamat wajib diisi." }),
-  bloodType: z.string().min(1, { message: "Golongan darah wajib diisi." }),
-  birthday: z.date({ message: "Tanggal lahir wajib diisi." }),
-  sex: z.enum(["male", "female"], { message: "Jenis kelamin wajib dipilih." }),
-  img: z.instanceof(File, { message: "Foto wajib diunggah." }),
-});
+type ExamFormData = {
+  id?: number;
+  title?: string;
+  startTime?: Date | string;
+  endTime?: Date | string;
+  lessonId?: number;
+  lesson?: {
+    id?: number;
+    name?: string;
+    subject?: { name: string };
+    class?: { name: string };
+  } | null;
+};
+
+const schema = z
+  .object({
+    title: z.string().trim().min(1, { message: "Judul ujian wajib diisi." }),
+    lessonId: z
+      .string()
+      .trim()
+      .refine((value) => Number.isInteger(Number(value)) && Number(value) > 0, {
+        message: "ID jadwal pelajaran harus berupa angka positif.",
+      }),
+    startTime: z
+      .string()
+      .trim()
+      .min(1, { message: "Waktu mulai wajib diisi." }),
+    endTime: z
+      .string()
+      .trim()
+      .min(1, { message: "Waktu selesai wajib diisi." }),
+  })
+  .refine((values) => values.endTime > values.startTime, {
+    message: "Waktu selesai harus setelah waktu mulai.",
+    path: ["endTime"],
+  });
 
 type Inputs = z.infer<typeof schema>;
+
+const getDefaultValues = (data?: ExamFormData): Inputs => ({
+  title: data?.title ?? "",
+  lessonId: data?.lessonId !== undefined ? String(data.lessonId) : "",
+  startTime: formatDateTimeLocalInput(data?.startTime),
+  endTime: formatDateTimeLocalInput(data?.endTime),
+});
 
 const ExamForm = ({
   type,
   data,
 }: {
   type: "create" | "update";
-  data?: any;
+  data?: ExamFormData;
 }) => {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<Inputs>({
     resolver: zodResolver(schema),
+    defaultValues: getDefaultValues(data),
   });
 
-  const onSubmit = handleSubmit((data) => {
-    console.log(data);
+  useEffect(() => {
+    reset(getDefaultValues(data));
+  }, [data, type, reset]);
+
+  const lessonSummary = data?.lesson
+    ? [data.lesson.subject?.name, data.lesson.class?.name]
+        .filter(Boolean)
+        .join(" - ") || data.lesson.name
+    : undefined;
+
+  const onSubmit = handleSubmit((formValues) => {
+    console.log({
+      type,
+      id: data?.id,
+      title: formValues.title,
+      lessonId: Number(formValues.lessonId),
+      startTime: new Date(formValues.startTime),
+      endTime: new Date(formValues.endTime),
+    });
   });
 
   return (
-    <form className="flex flex-col gap-8" onSubmit={onSubmit}>
-      <h1 className="text-xl font-semibold">{type === "create" ? "Tambah ujian" : "Ubah data ujian"}</h1>
-      <span className="text-xs text-gray-400 font-medium">
-        Informasi akun
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
+    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
+      <h1 className="pr-8 text-xl font-semibold">
+        {type === "create" ? "Tambah ujian" : "Ubah data ujian"}
+      </h1>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <InputField
-          label="Nama pengguna"
-          name="username"
-          defaultValue={data?.username}
+          label="Judul ujian"
+          name="title"
           register={register}
-          error={errors.username}
+          error={errors.title}
+          inputProps={{ placeholder: "Contoh: Penilaian Harian Matematika" }}
         />
         <InputField
-          label="Email"
-          name="email"
-          defaultValue={data?.email}
+          label="ID Jadwal Pelajaran"
+          name="lessonId"
+          type="number"
           register={register}
-          error={errors.email}
+          error={errors.lessonId}
+          helperText={
+            lessonSummary ? `Saat ini: ${lessonSummary}` : undefined
+          }
+          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
         />
         <InputField
-          label="Kata sandi"
-          name="password"
-          type="password"
-          defaultValue={data?.password}
+          label="Waktu mulai"
+          name="startTime"
+          type="datetime-local"
           register={register}
-          error={errors.password}
+          error={errors.startTime}
+        />
+        <InputField
+          label="Waktu selesai"
+          name="endTime"
+          type="datetime-local"
+          register={register}
+          error={errors.endTime}
         />
       </div>
 
-      <span className="text-xs text-gray-400 font-medium">
-        Informasi pribadi
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
-        <InputField
-          label="Nama depan"
-          name="firstName"
-          defaultValue={data?.firstName}
-          register={register}
-          error={errors.firstName}
-        />
-        <InputField
-          label="Nama belakang"
-          name="lastName"
-          defaultValue={data?.lastName}
-          register={register}
-          error={errors.lastName}
-        />
-        <InputField
-          label="Nomor telepon"
-          name="phone"
-          defaultValue={data?.phone}
-          register={register}
-          error={errors.phone}
-        />
-        <InputField
-          label="Alamat"
-          name="address"
-          defaultValue={data?.address}
-          register={register}
-          error={errors.address}
-        />
-        <InputField
-          label="Golongan darah"
-          name="bloodType"
-          defaultValue={data?.bloodType}
-          register={register}
-          error={errors.bloodType}
-        />
-        <InputField
-          label="Tanggal lahir"
-          name="birthday"
-          type="date"
-          defaultValue={data?.birthDay}
-          register={register}
-          error={errors.birthday}
-        />
-        <div className="flex flex-col gap-2 w-full md:w-1/4">
-          <label className="text-xs text-gray-500">Jenis kelamin</label>
-          <select
-            className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-            {...register("sex")}
-            defaultValue={data?.sex}
-          >
-            <option value="male">Laki-laki</option>
-            <option value="female">Perempuan</option>
-          </select>
-          {errors.sex?.message && (
-            <p className="text-xs text-red-400">{errors.sex?.message}</p>
-          )}
-        </div>
-        <div className="flex flex-col gap-2 w-full md:w-1/4 justify-center">
-          <label
-            className="text-xs text-gray-500 flex items-center gap-2 cursor-pointer"
-            htmlFor="img"
-          >
-            <Image
-              src="/upload.png"
-              alt="Unggah foto"
-              width={28}
-              height={28}
-            />
-            <span>Unggah foto</span>
-          </label>
-          <input type="file" {...register("img")} className="hidden" id="img" />
-          {errors.img?.message && (
-            <p className="text-xs text-red-400">{errors.img?.message}</p>
-          )}
-        </div>
-      </div>
-
-      <button className="bg-blue-400 hover:bg-blue-700 text-white p-2 rounded-md">
+      <button type="submit" className={submitButtonClass}>
         {type === "create" ? "Tambah" : "Simpan perubahan"}
       </button>
     </form>

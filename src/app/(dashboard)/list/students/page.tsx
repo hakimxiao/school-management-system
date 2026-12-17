@@ -81,7 +81,10 @@ const renderRow = (item: StudentListItem, role: UserRole) => (
           />
         </Link>
         {role === "admin" && (
-          <FormModal table="student" type="delete" id={item.id} />
+          <>
+            <FormModal table="student" type="update" data={item} />
+            <FormModal table="student" type="delete" id={item.id} />
+          </>
         )}
       </div>
     </td>

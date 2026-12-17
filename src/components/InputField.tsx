@@ -1,13 +1,20 @@
 import React from "react";
-import { FieldError } from "react-hook-form";
+import type { FieldError, UseFormRegister } from "react-hook-form";
+import {
+  fieldErrorClass,
+  fieldInputClass,
+  fieldLabelClass,
+} from "./forms/form-utils";
 
 type InputFieldProps = {
   label: string;
   type?: string;
-  register: any;
+  register: UseFormRegister<any>;
   name: string;
-  defaultValue?: string;
+  defaultValue?: string | number;
   error?: FieldError;
+  helperText?: string;
+  className?: string;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 };
 
@@ -18,20 +25,25 @@ const InputField = ({
   name,
   defaultValue,
   error,
+  helperText,
+  className = "w-full",
   inputProps,
 }: InputFieldProps) => {
   return (
-    <div className="flex flex-col gap-2 w-full md:w-1/4">
-      <label className="text-xs text-gray-500">{label}</label>
+    <div className={`flex flex-col gap-1.5 ${className}`}>
+      <label className={fieldLabelClass}>{label}</label>
       <input
         type={type}
-        {...register(name)}
-        className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-        {...inputProps}
         defaultValue={defaultValue}
+        {...register(name)}
+        className={fieldInputClass}
+        {...inputProps}
       />
+      {helperText && !error?.message && (
+        <p className="text-[11px] text-gray-400">{helperText}</p>
+      )}
       {error?.message && (
-        <p className="text-xs text-red-400">{error?.message}</p>
+        <p className={fieldErrorClass}>{error?.message}</p>
       )}
     </div>
   );

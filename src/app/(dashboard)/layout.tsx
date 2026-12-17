@@ -52,7 +52,7 @@ export default async function DashboardLayout({
       </div>
 
       {/* RIGHT */}
-      <div className="flex w-[86%] flex-col overflow-scroll bg-[#F7F8FA] md:w-[92%] lg:w-[84%] xl:w-[86%]">
+      <div className="flex w-[86%] flex-col overflow-y-auto overflow-x-hidden bg-[#F7F8FA] md:w-[92%] lg:w-[84%] xl:w-[86%]">
         <Navbar role={role} />
         <DashboardNavigationProvider>
           <DashboardPageContent>{children}</DashboardPageContent>

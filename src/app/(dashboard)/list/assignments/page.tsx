@@ -62,10 +62,10 @@ const renderRow = (item: AssignmentListItem, role: UserRole) => (
     <td>
       <div className="flex items-center gap-2">
         {(role === "admin" || role === "teacher") && (
-          <div>
+          <>
             <FormModal table="assignment" type="update" data={item} />
             <FormModal table="assignment" type="delete" id={item.id} />
-          </div>
+          </>
         )}
       </div>
     </td>

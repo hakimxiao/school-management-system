@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useState, type JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
+import { createPortal } from "react-dom";
 
 // import ParentForm from "./forms/ParentForm";
 // import SubjectForm from "./forms/SubjectForm";
@@ -120,6 +121,19 @@ const FormModal = ({
 
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
   const renderForm = () => {
     return type === "delete" && id ? (
       <form action="" className="p-4 flex flex-col gap-4">
@@ -157,19 +171,32 @@ const FormModal = ({
           height={16}
         />
       </button>
-      {open && (
-        <div className="w-screen h-screen absolute left-0 top-0 bg-black bg-opacity-60 z-50 flex items-center justify-center">
-          <div className="bg-white p-4 rounded-md relative w-[90%] md:w-[70%] lg:w-[60%] xl:w-[50%] 2xl:w-[40%]">
-            {renderForm()}
-            <div
-              className="absolute top-4 right-4 cursor-pointer "
-              onClick={() => setOpen(false)}
-            >
-              <Image src="/close.png" alt="Tutup" width={14} height={14} />
+      {open &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setOpen(false);
+              }
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          >
+            <div className="relative max-h-[90vh] w-full overflow-y-auto rounded-lg bg-white p-6 shadow-2xl sm:w-[90%] md:w-[70%] lg:w-[60%] xl:w-[50%] 2xl:w-[40%]">
+              {renderForm()}
+              <button
+                type="button"
+                aria-label="Tutup modal"
+                className="absolute top-4 right-4 rounded-md p-1 transition-colors hover:bg-slate-100"
+                onClick={() => setOpen(false)}
+              >
+                <Image src="/close.png" alt="Tutup" width={14} height={14} />
+              </button>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 };
