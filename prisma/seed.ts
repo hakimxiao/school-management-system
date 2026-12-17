@@ -209,7 +209,42 @@ const announcementData = [
   },
 ];
 
+// HELPER TANGGAL
+const createDateWithOffset = (
+  dayOffset: number,
+  hours: number,
+  minutes = 0,
+): Date => {
+  const date = new Date();
+  date.setDate(date.getDate() + dayOffset);
+  date.setHours(hours, minutes, 0, 0);
+  return date;
+};
+
+const getCurrentWeekMonday = (): Date => {
+  const today = new Date();
+  const daysSinceMonday = (today.getDay() + 6) % 7;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - daysSinceMonday);
+  monday.setHours(8, 0, 0, 0);
+  return monday;
+};
+
+const lessonTimeSlots = [
+  { startHour: 7, startMinute: 30, endHour: 9, endMinute: 0 },
+  { startHour: 9, startMinute: 15, endHour: 10, endMinute: 45 },
+  { startHour: 11, startMinute: 0, endHour: 12, endMinute: 30 },
+  { startHour: 13, startMinute: 30, endHour: 15, endMinute: 0 },
+] as const;
+
 async function main() {
+  await db.execute(
+    db.raw
+      .sql`TRUNCATE TABLE "Result", "Attendance", "Exam", "Assignment", "Lesson", "Event", "Announcement", "TeacherSubject", "Student", "Parent", "Class", "Teacher", "Subject", "Grade", "Admin" RESTART IDENTITY CASCADE`
+      .affectedCount()
+      .build(),
+  );
+
   // ADMIN
   await db.orm.public.Admin.create({
     id: "admin1",
@@ -258,6 +293,31 @@ async function main() {
     });
   }
 
+  // TEACHER CLERK UNTUK PENGUJIAN
+  const clerkTeacherId = "user_3NYhdIlpqYAKpvyLHwaHOCmnDTr";
+
+  await db.orm.public.Teacher.create({
+    id: clerkTeacherId,
+    username: "guru_clerk",
+    name: "Budi",
+    surname: "Pratama",
+    email: "guru.clerk@example.com",
+    phone: "0812-0001-9999",
+    address: addresses[0]!,
+    bloodType: "O+",
+    sex: "MALE",
+  });
+
+  await db.orm.public.TeacherSubject.create({
+    teacherId: clerkTeacherId,
+    subjectId: 1,
+  });
+
+  await db.orm.public.TeacherSubject.create({
+    teacherId: clerkTeacherId,
+    subjectId: 2,
+  });
+
   // CLASS
   // supervisorId wajib diisi sesuai kontrak Prisma.
   for (let i = 1; i <= 6; i++) {
@@ -271,13 +331,11 @@ async function main() {
 
   // LESSON
   for (let i = 1; i <= 30; i++) {
-    const startTime = new Date();
-    startTime.setHours(startTime.getHours() + 1);
+    const slot = lessonTimeSlots[(i - 1) % lessonTimeSlots.length]!;
+    const startTime = createDateWithOffset(0, slot.startHour, slot.startMinute);
+    const endTime = createDateWithOffset(0, slot.endHour, slot.endMinute);
 
-    const endTime = new Date();
-    endTime.setHours(endTime.getHours() + 3);
-
-    const day = days[Math.floor(Math.random() * days.length)]!;
+    const day = days[(i - 1) % days.length]!;
     const subjectId = (i % 10) + 1;
     const classId = (i % 6) + 1;
 
@@ -288,7 +346,7 @@ async function main() {
       endTime,
       subjectId,
       classId,
-      teacherId: `teacher${(i % 15) + 1}`,
+      teacherId: i <= 6 ? clerkTeacherId : `teacher${(i % 15) + 1}`,
     });
   }
 
@@ -327,13 +385,11 @@ async function main() {
     });
   }
 
-  // EXAM
+  // EXAM (rentang hingga ~4 minggu ke depan)
   for (let i = 1; i <= 10; i++) {
-    const startTime = new Date();
-    startTime.setHours(startTime.getHours() + 1);
-
-    const endTime = new Date();
-    endTime.setHours(endTime.getHours() + 2);
+    const dayOffset = (i - 1) * 3;
+    const startTime = createDateWithOffset(dayOffset, 8 + (i % 2) * 2, 0);
+    const endTime = createDateWithOffset(dayOffset, 9 + (i % 2) * 2, 30);
 
     const lessonId = (i % 30) + 1;
     const subjectId = (lessonId % 10) + 1;
@@ -346,13 +402,10 @@ async function main() {
     });
   }
 
-  // ASSIGNMENT
+  // ASSIGNMENT (rentang hingga >4 minggu ke depan)
   for (let i = 1; i <= 10; i++) {
-    const startDate = new Date();
-    startDate.setHours(startDate.getHours() + 1);
-
-    const dueDate = new Date();
-    dueDate.setDate(dueDate.getDate() + 1);
+    const startDate = createDateWithOffset((i - 1) * 2, 8, 0);
+    const dueDate = createDateWithOffset((i - 1) * 3 + 3, 15, 0);
 
     const lessonId = (i % 30) + 1;
     const subjectId = (lessonId % 10) + 1;
@@ -389,25 +442,30 @@ async function main() {
     true,
     false,
   ];
+  const weekMonday = getCurrentWeekMonday();
 
   for (let i = 1; i <= 10; i++) {
+    const attendanceDate = new Date(weekMonday);
+    attendanceDate.setDate(weekMonday.getDate() + ((i - 1) % 5));
+
     await db.orm.public.Attendance.create({
-      date: new Date(),
+      date: attendanceDate,
       present: attendanceStatuses[i - 1]!,
       studentId: `student${i}`,
       lessonId: (i % 30) + 1,
     });
   }
 
-  // EVENT
+  // EVENT (hari ini + 3 minggu ke depan)
+  const eventDayOffsets = [0, 0, 7, 14, 21];
+
   for (let i = 1; i <= 5; i++) {
     const event = eventData[i - 1]!;
+    const dayOffset = eventDayOffsets[i - 1]!;
+    const startHour = i === 2 ? 13 : 8;
 
-    const startTime = new Date();
-    startTime.setHours(startTime.getHours() + 1);
-
-    const endTime = new Date();
-    endTime.setHours(endTime.getHours() + 2);
+    const startTime = createDateWithOffset(dayOffset, startHour, 0);
+    const endTime = createDateWithOffset(dayOffset, startHour + 2, 0);
 
     await db.orm.public.Event.create({
       title: event.title,
@@ -418,14 +476,14 @@ async function main() {
     });
   }
 
-  // ANNOUNCEMENT
+  // ANNOUNCEMENT (hari ini + ~3 minggu ke depan)
   for (let i = 1; i <= 5; i++) {
     const announcement = announcementData[i - 1]!;
 
     await db.orm.public.Announcement.create({
       title: announcement.title,
       description: announcement.description,
-      date: new Date(),
+      date: createDateWithOffset((i - 1) * 5, 9, 0),
       classId: (i % 5) + 1,
     });
   }

@@ -1,3 +1,9 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Akses Belum Tersedia",
+};
+
 export default function UnauthorizedPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">

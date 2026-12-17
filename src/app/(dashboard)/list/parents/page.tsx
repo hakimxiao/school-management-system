@@ -8,14 +8,13 @@ import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { or } from "@prisma/orm-postgres/orm-client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import type { UserRole } from "@/lib/route-access";
 
 const getParentQuery = () => db.orm.public.Parent.include("students");
 
 type ParentListItem = ResultType<ReturnType<typeof getParentQuery>>;
 
-const role = await requireRouteAccess("/list/parents");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Informasi",
     accessor: "info",
@@ -46,7 +45,7 @@ const COLUMNS = [
     : []),
 ];
 
-const renderRow = (item: ParentListItem) => (
+const renderRow = (item: ParentListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -83,6 +82,8 @@ const ParentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role } = await requireRouteAccess("/list/parents");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -155,8 +156,8 @@ const ParentsListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
-        renderRow={(item) => renderRow(item)}
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 

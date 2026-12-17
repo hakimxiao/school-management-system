@@ -181,8 +181,15 @@ const LoginPage = () => {
     <div className="h-screen flex items-center justify-center bg-lamaSkyLight">
       {!isLoaded || isSignedIn ? (
         <div className="mx-4 flex w-fit max-w-[calc(100vw-2rem)] items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-200/60 sm:p-6">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-sky-50 ring-1 ring-sky-100">
-            <Image src="/logo.png" alt="SchoolLama" height={36} width={36} />
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-sky-50 p-2 ring-1 ring-sky-100">
+            <Image
+              src="/widyaloka-icon.png"
+              alt="Logo Widyaloka"
+              width={1024}
+              height={1024}
+              className="h-9 w-9 object-contain"
+              priority
+            />
           </div>
 
           <div className="flex min-w-0 items-center gap-3">
@@ -203,6 +210,13 @@ const LoginPage = () => {
           onSubmit={handleVerify}
           className="bg-white p-12 rounded-md shadow-2xl flex flex-col gap-4 w-full max-w-md"
         >
+          <Image
+            src="/widyaloka-logo-horizontal.png"
+            alt="Logo Widyaloka"
+            width={2812}
+            height={800}
+            className="h-8 w-auto self-start object-contain"
+          />
           <h1 className="text-xl font-bold">Verifikasi akun</h1>
 
           <p className="text-sm text-gray-500">
@@ -230,7 +244,7 @@ const LoginPage = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="bg-blue-500 text-wrap rounded-md text-sm p-3 disabled:opacity-50"
+            className="bg-blue-500 text-white text-wrap rounded-md text-sm p-3 disabled:opacity-50"
           >
             {isLoading ? "Memverifikasi..." : "Verifikasi"}
           </button>
@@ -264,14 +278,20 @@ const LoginPage = () => {
         // Login screen
         <form
           onSubmit={handleSubmit}
-          className="bg-white p-12 rounded-md shadow-2xl flex flex-col gap-3 w-full max-w-md"
+          className="bg-white p-10 sm:p-12 rounded-xl shadow-2xl flex flex-col gap-3 w-full max-w-md"
         >
-          <h1 className="text-xl font-bold flex items-center gap-2">
-            <Image src="/logo.png" alt="Logo sekolah" width={24} height={24} />
-            SchoolLama
-          </h1>
-
-          <h2 className="text-gray-400">Masuk ke akun Anda</h2>
+          <div className="flex flex-col items-center gap-1.5 pb-2 text-center">
+            <Image
+              src="/widyaloka-logo.png"
+              alt="Logo Widyaloka"
+              width={2000}
+              height={1920}
+              className="h-28 w-auto object-contain"
+              priority
+            />
+            <h1 className="sr-only">Widyaloka</h1>
+            <h2 className="text-sm text-gray-500">Masuk ke akun Anda</h2>
+          </div>
 
           {formError && <p className="text-sm text-red-400">{formError}</p>}
 

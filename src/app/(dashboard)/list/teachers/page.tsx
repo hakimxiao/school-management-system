@@ -5,14 +5,13 @@ import TableSearch from "@/components/TableSearch";
 import Image from "next/image";
 import Link from "next/link";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import type { UserRole } from "@/lib/route-access";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 
-const role = await requireRouteAccess("/list/teachers");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Informasi",
     accessor: "info",
@@ -54,7 +53,7 @@ const getTeachersQuery = () =>
 
 type TeacherListItem = ResultType<ReturnType<typeof getTeachersQuery>>;
 
-const renderRow = (item: TeacherListItem) => (
+const renderRow = (item: TeacherListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -110,6 +109,8 @@ const TeachersListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role } = await requireRouteAccess("/list/teachers");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -214,8 +215,8 @@ const TeachersListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
-        renderRow={(item) => renderRow(item)}
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 

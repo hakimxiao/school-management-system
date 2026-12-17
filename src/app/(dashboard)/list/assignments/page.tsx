@@ -7,14 +7,10 @@ import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { db } from "../../../../../prisma/db";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import {
-  currentUserId,
-  requireRouteAccess,
-} from "@/lib/auth/require-route-access";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import type { UserRole } from "@/lib/route-access";
 
-const role = await requireRouteAccess("/list/assignments");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Tugas",
     accessor: "assignment",
@@ -50,7 +46,7 @@ const getAssignmentsQuery = () =>
 
 type AssignmentListItem = ResultType<ReturnType<typeof getAssignmentsQuery>>;
 
-const renderRow = (item: AssignmentListItem) => (
+const renderRow = (item: AssignmentListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -81,6 +77,9 @@ const AssignmentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role, userId: currentUserId } =
+    await requireRouteAccess("/list/assignments");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -234,8 +233,8 @@ const AssignmentsListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
-        renderRow={(item) => renderRow(item)}
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 

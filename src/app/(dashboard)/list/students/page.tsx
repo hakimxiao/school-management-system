@@ -9,8 +9,7 @@ import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
-
-const role = await requireRouteAccess("/list/students");
+import type { UserRole } from "@/lib/route-access";
 
 // Query ini menentukan relasi yang dibutuhkan setiap baris tabel.
 const getStudentsQuery = () =>
@@ -18,7 +17,7 @@ const getStudentsQuery = () =>
 
 type StudentListItem = ResultType<ReturnType<typeof getStudentsQuery>>;
 
-const columns = [
+const getColumns = (role: UserRole) => [
   { header: "Informasi", accessor: "info" },
   {
     header: "ID Siswa",
@@ -43,7 +42,7 @@ const columns = [
   ...(role === "admin" ? [{ header: "Aksi", accessor: "actions" }] : []),
 ];
 
-const renderRow = (item: StudentListItem) => (
+const renderRow = (item: StudentListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -94,6 +93,8 @@ const StudentsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role } = await requireRouteAccess("/list/students");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -206,7 +207,7 @@ const StudentsListPage = async ({
 
       <Table
         columns={columns}
-        renderRow={(item) => renderRow(item)}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
       <Pagination page={currentPage} count={count} />

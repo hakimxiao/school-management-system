@@ -1,6 +1,7 @@
 "use client";
 
 import type { UserRole } from "@/lib/route-access";
+import { useClerk } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -120,20 +121,47 @@ const menuItems = [
   },
 ];
 
+const baseItemClass =
+  "flex items-center justify-center gap-3.5 rounded-lg px-2.5 py-2 transition-colors lg:justify-start";
+
 const NavMenu = ({ role }: { role: UserRole }) => {
   const pathname = usePathname();
+  const { signOut } = useClerk();
 
   return (
-    <div className={`${role === "admin" ? "mt-1" : "mt-4"} text-sm`}>
+    <nav
+      aria-label="Navigasi dashboard"
+      className="no-scrollbar mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-2 text-sm"
+    >
       {menuItems.map((i) => (
-        <div key={i.title} className="flex flex-col gap-2">
-          <span
-            className={`hidden lg:block text-gray-400 font-light ${role === "admin" ? "my-1.5" : "my-4"}`}
-          >
+        <div key={i.title} className="flex flex-col gap-1">
+          <span className="mb-1 hidden px-2.5 text-[11px] font-semibold tracking-wider text-gray-400 lg:block">
             {i.title}
           </span>
           {i.items.map((item) => {
             if (item.visible.includes(role)) {
+              if (item.href === "/logout") {
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => signOut({ redirectUrl: "/" })}
+                    className={`${baseItemClass} w-full text-left text-gray-600 hover:bg-lamaSkyLight hover:text-gray-900`}
+                  >
+                    <Image
+                      src={item.icon}
+                      alt="Ikon menu"
+                      width={20}
+                      height={20}
+                      className="shrink-0"
+                    />
+                    <span className="hidden truncate lg:block">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              }
+
               const href = item.href === "/" ? `/${role}` : item.href;
               const isActive =
                 pathname === href ||
@@ -145,22 +173,23 @@ const NavMenu = ({ role }: { role: UserRole }) => {
                   href={href}
                   prefetch={false}
                   aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center justify-center gap-4 rounded-md md:px-2 lg:justify-start ${role === "admin" ? "py-[3px]" : "py-2"} ${isActive ? "bg-sky-100 font-semibold text-sky-800 ring-1 ring-sky-200" : "text-gray-500 hover:bg-lamaSkyLight"}`}
+                  className={`${baseItemClass} ${isActive ? "bg-sky-100 font-semibold text-sky-800 ring-1 ring-sky-200" : "text-gray-600 hover:bg-lamaSkyLight hover:text-gray-900"}`}
                 >
                   <Image
                     src={item.icon}
                     alt="Ikon menu"
                     width={20}
                     height={20}
+                    className="shrink-0"
                   />
-                  <span className="hidden lg:block">{item.label}</span>
+                  <span className="hidden truncate lg:block">{item.label}</span>
                 </Link>
               );
             }
           })}
         </div>
       ))}
-    </div>
+    </nav>
   );
 };
 

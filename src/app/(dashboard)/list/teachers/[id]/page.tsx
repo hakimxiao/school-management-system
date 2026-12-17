@@ -2,11 +2,13 @@ import Announcements from "@/components/Announcements";
 import BigCalendar from "@/components/BigCalendar";
 import FormModal from "@/components/FormModal";
 import Performance from "@/components/Performance";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 
-const SingleTeacherPage = () => {
+const SingleTeacherPage = async () => {
+  await requireRouteAccess("/list/teachers");
   return (
     <div className="flex-1 p-4 flex flex-col gap-4 xl:flex-row">
       {/* LEFT */}

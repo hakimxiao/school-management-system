@@ -25,23 +25,35 @@ export default async function DashboardLayout({
   return (
     <div className="h-screen flex">
       {/* LEFT */}
-      <div
-        className={`w-[14%] md:w-[8%] lg:w-[16%] xl:w-[14%] ${role === "admin" ? "px-4 pt-2" : "p-4"}`}
-      >
+      <div className="flex h-screen w-[14%] flex-col overflow-hidden bg-white px-2 py-4 sm:px-3 md:w-[8%] lg:w-[16%] lg:px-4 xl:w-[14%]">
         <Link
           href={`/${role}`}
           prefetch={false}
-          className="flex items-center justify-center gap-2 lg:justify-start"
+          className="flex shrink-0 items-center justify-center rounded-lg bg-white py-0.5 lg:justify-start"
         >
-          <Image src="/logo.png" alt="Logo sekolah" width={32} height={32} />
-          <span className="hidden font-bold lg:block">SchoolBuddy</span>
+          <Image
+            src="/widyaloka-icon.png"
+            alt="Logo Widyaloka"
+            width={1024}
+            height={1024}
+            className="size-8 shrink-0 object-contain lg:hidden"
+            priority
+          />
+          <Image
+            src="/widyaloka-logo-horizontal.png"
+            alt="Logo Widyaloka"
+            width={2812}
+            height={800}
+            className="hidden h-9 w-auto max-w-full object-contain lg:block"
+            priority
+          />
         </Link>
         <NavMenu role={role} />
       </div>
 
       {/* RIGHT */}
       <div className="flex w-[86%] flex-col overflow-scroll bg-[#F7F8FA] md:w-[92%] lg:w-[84%] xl:w-[86%]">
-        <Navbar />
+        <Navbar role={role} />
         <DashboardNavigationProvider>
           <DashboardPageContent>{children}</DashboardPageContent>
         </DashboardNavigationProvider>

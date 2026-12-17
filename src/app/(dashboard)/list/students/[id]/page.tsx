@@ -1,11 +1,13 @@
 import Announcements from "@/components/Announcements";
 import BigCalendar from "@/components/BigCalendar";
 import Performance from "@/components/Performance";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 
-const SingleStudentPage = () => {
+const SingleStudentPage = async () => {
+  await requireRouteAccess("/list/students");
   return (
     <div className="flex-1 p-4 flex flex-col gap-4 xl:flex-row">
       {/* LEFT */}

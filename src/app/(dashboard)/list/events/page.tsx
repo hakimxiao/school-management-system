@@ -7,14 +7,10 @@ import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { db } from "../../../../../prisma/db";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { and, or } from "@prisma/orm-postgres/orm-client";
-import {
-  currentUserId,
-  requireRouteAccess,
-} from "@/lib/auth/require-route-access";
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import type { UserRole } from "@/lib/route-access";
 
-const role = await requireRouteAccess("/list/events");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Judul",
     accessor: "title",
@@ -52,7 +48,7 @@ const getEventsQuery = () => db.orm.public.Event.include("class");
 
 type LisetEventsItem = ResultType<ReturnType<typeof getEventsQuery>>;
 
-const renderRow = (item: LisetEventsItem) => (
+const renderRow = (item: LisetEventsItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -92,6 +88,9 @@ const EventsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role, userId: currentUserId } =
+    await requireRouteAccess("/list/events");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -191,8 +190,8 @@ const EventsListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
-        renderRow={(item) => renderRow(item)}
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 

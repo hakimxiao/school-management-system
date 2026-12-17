@@ -7,17 +7,15 @@ import {
 } from "../route-access";
 import { redirect } from "next/navigation";
 
-const { isAuthenticated, redirectToSignIn, sessionClaims, userId } =
-  await auth();
-
-export const currentUserId = userId;
-
 export async function requireRouteAccess(
   routeKey: RouteAccessKey,
-): Promise<UserRole> {
-  if (!isAuthenticated) return redirectToSignIn();
+): Promise<{ role: UserRole; userId: string }> {
+  const { isAuthenticated, redirectToSignIn, sessionClaims, userId } =
+    await auth();
 
-  const role = sessionClaims.metadata?.role;
+  if (!isAuthenticated || !userId) return redirectToSignIn();
+
+  const role = sessionClaims?.metadata?.role;
   if (!isUserRole(role)) {
     redirect("/unauthorized");
   }
@@ -26,5 +24,5 @@ export async function requireRouteAccess(
   const isAllowed = allowedRoles.some((allowedRole) => allowedRole === role);
   if (!isAllowed) redirect(`/${role}`);
 
-  return role;
+  return { role, userId };
 }

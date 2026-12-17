@@ -8,10 +8,9 @@ import { db } from "../../../../../prisma/db";
 import { and, or } from "@prisma/orm-postgres/orm-client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import type { UserRole } from "@/lib/route-access";
 
-const role = await requireRouteAccess("/list/lessons");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Nama mata pelajaran",
     accessor: "subject",
@@ -40,7 +39,7 @@ const getLessonsQuery = () =>
 
 type LessonListItem = ResultType<ReturnType<typeof getLessonsQuery>>;
 
-const renderRow = (item: LessonListItem) => (
+const renderRow = (item: LessonListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -68,6 +67,8 @@ const LessonsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role } = await requireRouteAccess("/list/lessons");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -192,8 +193,8 @@ const LessonsListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
-        renderRow={(item) => renderRow(item)}
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 

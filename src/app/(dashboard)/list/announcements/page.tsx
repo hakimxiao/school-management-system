@@ -8,10 +8,9 @@ import { ResultType } from "@prisma/orm-postgres/components";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { and } from "@prisma/orm-postgres/orm-client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import type { UserRole } from "@/lib/route-access";
 
-const role = await requireRouteAccess("/list/announcements");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Judul",
     accessor: "title",
@@ -41,7 +40,7 @@ type AnnouncementsListItem = ResultType<
   ReturnType<typeof getAnnouncementsQuery>
 >;
 
-const renderRow = (item: AnnouncementsListItem) => (
+const renderRow = (item: AnnouncementsListItem, role: UserRole) => (
   <tr
     key={item.id}
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
@@ -70,6 +69,8 @@ const AnnouncementsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role } = await requireRouteAccess("/list/announcements");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 
@@ -156,8 +157,8 @@ const AnnouncementsListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
-        renderRow={(item) => renderRow(item)}
+        columns={columns}
+        renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 

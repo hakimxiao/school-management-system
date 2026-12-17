@@ -6,12 +6,7 @@ import Image from "next/image";
 import { db } from "../../../../../prisma/db";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
 import { and, or } from "@prisma/orm-postgres/orm-client";
-import {
-  currentUserId,
-  requireRouteAccess,
-} from "@/lib/auth/require-route-access";
-
-const role = await requireRouteAccess("/list/results");
+import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const COLUMNS = [
   {
@@ -93,6 +88,8 @@ const ResultsListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role, userId: currentUserId } =
+    await requireRouteAccess("/list/results");
   const { page, ...queryParams } = await searchParams;
   const currentPage = getPageNumber(page);
 

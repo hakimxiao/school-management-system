@@ -1,9 +1,13 @@
 import Announcements from "@/components/Announcements";
-import BigCalendar from "@/components/BigCalendar";
+import BigCalendarContainer from "@/components/BigCalendarContainer";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import { auth } from "@clerk/nextjs/server";
 
 const TeacherPage = async () => {
   await requireRouteAccess("/teacher(.*)");
+
+  const { userId } = await auth();
+  if (!userId) throw new Error("User not authenticated");
 
   return (
     <div className="flex-1 p-4 flex gap-4 flex-col xl:flex-row">
@@ -12,7 +16,7 @@ const TeacherPage = async () => {
         <div className="h-full bg-white p-4 rounded-md">
           <h1 className="text-xl font-semibold">Jadwal mengajar</h1>
 
-          <BigCalendar />
+          <BigCalendarContainer type="teacherId" id={userId} />
         </div>
       </div>
 

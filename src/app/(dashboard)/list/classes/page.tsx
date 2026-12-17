@@ -10,9 +10,7 @@ import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { UserRole } from "@/lib/route-access";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
-const role = await requireRouteAccess("/list/classes");
-
-const COLUMNS = [
+const getColumns = (role: UserRole) => [
   {
     header: "Nama Kelas",
     accessor: "name",
@@ -76,6 +74,8 @@ const ClassesListPage = async ({
 }: {
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
+  const { role } = await requireRouteAccess("/list/classes");
+  const columns = getColumns(role);
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -167,7 +167,7 @@ const ClassesListPage = async ({
 
       {/* LIST */}
       <Table
-        columns={COLUMNS}
+        columns={columns}
         renderRow={(item) => renderRow(item, role)}
         data={data}
       />

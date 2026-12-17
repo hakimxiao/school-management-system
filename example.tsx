@@ -271,8 +271,13 @@ const LoginPage = () => {
           className="bg-white p-12 rounded-md shadow-2xl flex flex-col gap-3 w-full max-w-md"
         >
           <h1 className="text-xl font-bold flex items-center gap-2">
-            <Image src="/logo.png" alt="" width={24} height={24} />
-            SchooLama
+            <Image
+              src="/widyaloka-icon.png"
+              alt="Logo Widyaloka"
+              width={24}
+              height={24}
+            />
+            Widyaloka
           </h1>
 
           <h2 className="text-gray-400">Sign in to your account</h2>
