@@ -1,110 +1,123 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useId, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import {
+  subjectSchema,
+  type SubjectSchema,
+} from "@/lib/formValidationSchemas";
 import InputField from "../InputField";
-import { submitButtonClass } from "./form-utils";
-
-type SubjectTeacherItem = {
-  teacherId?: string;
-  teacher?: { id?: string; name: string; surname: string };
-};
-
-type SubjectFormData = {
-  id?: number;
-  name?: string;
-  teachers?: SubjectTeacherItem[];
-};
-
-const schema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, { message: "Nama mata pelajaran wajib diisi." }),
-  teacherIds: z.string().trim(),
-});
-
-type Inputs = z.infer<typeof schema>;
-
-const getDefaultValues = (data?: SubjectFormData): Inputs => ({
-  name: data?.name ?? "",
-  teacherIds:
-    data?.teachers
-      ?.map((item) => item.teacherId ?? item.teacher?.id ?? "")
-      .filter(Boolean)
-      .join(", ") ?? "",
-});
+import {
+  fieldErrorClass,
+  fieldInputClass,
+  fieldLabelClass,
+  submitButtonClass,
+} from "./form-utils";
 
 const SubjectForm = ({
   type,
   data,
+  setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
-  data?: SubjectFormData;
+  data?: any;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: any;
 }) => {
+  const teachersSelectId = useId();
+  const teachersErrorId = `${teachersSelectId}-error`;
+
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
-  } = useForm<Inputs>({
-    resolver: zodResolver(schema),
-    defaultValues: getDefaultValues(data),
+  } = useForm<SubjectSchema>({
+    resolver: zodResolver(subjectSchema),
   });
 
-  useEffect(() => {
-    reset(getDefaultValues(data));
-  }, [data, type, reset]);
+  // Catatan React 19 untuk saat menyambungkan src/lib/actions.ts:
+  // const [state, formAction] = useActionState(
+  //   type === "create" ? createSubject : updateSubject,
+  //   { success: false, error: false },
+  // );
 
-  const currentTeachers = data?.teachers
-    ?.map((item) =>
-      item.teacher ? `${item.teacher.name} ${item.teacher.surname}` : null,
-    )
-    .filter(Boolean)
-    .join(", ");
-
-  const onSubmit = handleSubmit((formValues) => {
-    console.log({
-      type,
-      id: data?.id,
-      name: formValues.name,
-      teacherIds: formValues.teacherIds
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean),
-    });
+  const onSubmit = handleSubmit((formData) => {
+    console.log(formData);
+    // startTransition(() => formAction(formData));
+    void setOpen;
   });
+
+  const { teachers = [] } = relatedData ?? {};
+
+  const defaultTeachers: string[] =
+    data?.teachers
+      ?.map((item: any) =>
+        typeof item === "string"
+          ? item
+          : (item?.teacherId ?? item?.teacher?.id ?? item?.id ?? ""),
+      )
+      .filter(Boolean) ?? [];
 
   return (
     <form className="flex flex-col gap-6" onSubmit={onSubmit}>
       <h1 className="pr-8 text-xl font-semibold">
         {type === "create"
-          ? "Tambah mata pelajaran"
+          ? "Tambah mata pelajaran baru"
           : "Ubah data mata pelajaran"}
       </h1>
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <InputField
           label="Nama mata pelajaran"
           name="name"
+          defaultValue={data?.name}
           register={register}
-          error={errors.name}
+          error={errors?.name}
           inputProps={{ placeholder: "Contoh: Matematika" }}
         />
-        <InputField
-          label="ID Guru pengampu (opsional)"
-          name="teacherIds"
-          register={register}
-          error={errors.teacherIds}
-          helperText={
-            currentTeachers
-              ? `Pengampu saat ini: ${currentTeachers}. Pisahkan beberapa ID dengan koma.`
-              : "Pisahkan beberapa ID guru dengan koma (contoh: teacher1, teacher2)."
-          }
-          inputProps={{ placeholder: "Contoh: teacher1, teacher2" }}
-        />
+
+        {data?.id !== undefined && (
+          <InputField
+            label="Id"
+            name="id"
+            defaultValue={data.id}
+            register={register}
+            error={errors?.id}
+            hidden
+          />
+        )}
+
+        <div className="flex flex-col gap-1.5 w-full">
+          <label htmlFor={teachersSelectId} className={fieldLabelClass}>
+            Guru pengampu
+          </label>
+          <select
+            id={teachersSelectId}
+            multiple
+            aria-invalid={Boolean(errors.teachers?.message) || undefined}
+            aria-describedby={
+              errors.teachers?.message ? teachersErrorId : undefined
+            }
+            className={fieldInputClass}
+            {...register("teachers")}
+            defaultValue={defaultTeachers}
+          >
+            {teachers.map(
+              (teacher: { id: string; name: string; surname: string }) => (
+                <option value={teacher.id} key={teacher.id}>
+                  {teacher.name + " " + teacher.surname}
+                </option>
+              ),
+            )}
+          </select>
+          {errors.teachers?.message && (
+            <p id={teachersErrorId} className={fieldErrorClass}>
+              {errors.teachers.message.toString()}
+            </p>
+          )}
+        </div>
       </div>
 
       <button type="submit" className={submitButtonClass}>

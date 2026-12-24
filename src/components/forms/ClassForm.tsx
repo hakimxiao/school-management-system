@@ -1,130 +1,144 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useId, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import { classSchema, type ClassSchema } from "@/lib/formValidationSchemas";
 import InputField from "../InputField";
-import { gradeOptions, submitButtonClass } from "./form-utils";
-import { SelectField } from "./SelectAndTextareaFields";
-
-type ClassFormData = {
-  id?: number;
-  name?: string;
-  capacity?: number;
-  gradeId?: number;
-  grade?: { id: number; level: number };
-  supervisorId?: string;
-  supervisor?: { id: string; name: string; surname: string };
-};
-
-const schema = z.object({
-  name: z.string().trim().min(1, { message: "Nama kelas wajib diisi." }),
-  capacity: z
-    .string()
-    .trim()
-    .refine((value) => Number.isInteger(Number(value)) && Number(value) > 0, {
-      message: "Kapasitas kelas harus berupa angka lebih dari 0.",
-    }),
-  gradeId: z
-    .string()
-    .trim()
-    .min(1, { message: "Tingkat kelas wajib dipilih." }),
-  supervisorId: z
-    .string()
-    .trim()
-    .min(1, { message: "ID wali kelas wajib diisi." }),
-});
-
-type Inputs = z.infer<typeof schema>;
-
-const getDefaultValues = (data?: ClassFormData): Inputs => ({
-  name: data?.name ?? "",
-  capacity: data?.capacity !== undefined ? String(data.capacity) : "",
-  gradeId: data?.gradeId ? String(data.gradeId) : "1",
-  supervisorId: data?.supervisorId ?? "",
-});
+import {
+  fieldErrorClass,
+  fieldInputClass,
+  fieldLabelClass,
+  submitButtonClass,
+} from "./form-utils";
 
 const ClassForm = ({
   type,
   data,
+  setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
-  data?: ClassFormData;
+  data?: any;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: any;
 }) => {
+  const supervisorSelectId = useId();
+  const gradeSelectId = useId();
+
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
-  } = useForm<Inputs>({
-    resolver: zodResolver(schema),
-    defaultValues: getDefaultValues(data),
+  } = useForm<ClassSchema>({
+    resolver: zodResolver(classSchema),
   });
 
-  useEffect(() => {
-    reset(getDefaultValues(data));
-  }, [data, type, reset]);
+  // Catatan React 19 untuk saat menyambungkan src/lib/actions.ts:
+  // const [state, formAction] = useActionState(
+  //   type === "create" ? createClass : updateClass,
+  //   { success: false, error: false },
+  // );
 
-  const supervisorName = data?.supervisor
-    ? `${data.supervisor.name} ${data.supervisor.surname}`
-    : undefined;
-
-  const onSubmit = handleSubmit((formValues) => {
-    console.log({
-      type,
-      id: data?.id,
-      name: formValues.name,
-      capacity: Number(formValues.capacity),
-      gradeId: Number(formValues.gradeId),
-      supervisorId: formValues.supervisorId,
-    });
+  const onSubmit = handleSubmit((formData) => {
+    console.log(formData);
+    // startTransition(() => formAction(formData));
+    void setOpen;
   });
+
+  const { teachers = [], grades = [] } = relatedData ?? {};
 
   return (
     <form className="flex flex-col gap-6" onSubmit={onSubmit}>
       <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah kelas" : "Ubah data kelas"}
+        {type === "create" ? "Tambah kelas baru" : "Ubah data kelas"}
       </h1>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <InputField
           label="Nama kelas"
           name="name"
+          defaultValue={data?.name}
           register={register}
-          error={errors.name}
+          error={errors?.name}
           inputProps={{ placeholder: "Contoh: 4A" }}
         />
         <InputField
-          label="Kapasitas kelas"
+          label="Kapasitas"
           name="capacity"
           type="number"
+          defaultValue={data?.capacity}
           register={register}
-          error={errors.capacity}
+          error={errors?.capacity}
           inputProps={{ min: 1, placeholder: "Contoh: 20" }}
         />
-        <SelectField
-          label="Tingkat kelas"
-          name="gradeId"
-          register={register}
-          error={errors.gradeId}
-          options={gradeOptions.map((level) => ({
-            value: String(level),
-            label: `Tingkat ${level}`,
-          }))}
-        />
-        <InputField
-          label="ID Wali Kelas"
-          name="supervisorId"
-          register={register}
-          error={errors.supervisorId}
-          helperText={
-            supervisorName
-              ? `Wali kelas saat ini: ${supervisorName}`
-              : undefined
-          }
-          inputProps={{ placeholder: "Contoh: teacher1" }}
-        />
+
+        {data?.id !== undefined && (
+          <InputField
+            label="Id"
+            name="id"
+            defaultValue={data.id}
+            register={register}
+            error={errors?.id}
+            hidden
+          />
+        )}
+
+        <div className="flex flex-col gap-1.5 w-full">
+          <label htmlFor={supervisorSelectId} className={fieldLabelClass}>
+            Wali kelas
+          </label>
+          <select
+            id={supervisorSelectId}
+            aria-invalid={Boolean(errors.supervisorId?.message) || undefined}
+            className={fieldInputClass}
+            {...register("supervisorId")}
+            defaultValue={data?.supervisorId ?? ""}
+          >
+            <option value="" disabled>
+              Pilih wali kelas
+            </option>
+            {teachers.map(
+              (teacher: { id: string; name: string; surname: string }) => (
+                <option value={teacher.id} key={teacher.id}>
+                  {teacher.name + " " + teacher.surname}
+                </option>
+              ),
+            )}
+          </select>
+          {errors.supervisorId?.message && (
+            <p className={fieldErrorClass}>
+              {errors.supervisorId.message.toString()}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5 w-full">
+          <label htmlFor={gradeSelectId} className={fieldLabelClass}>
+            Tingkat kelas
+          </label>
+          <select
+            id={gradeSelectId}
+            aria-invalid={Boolean(errors.gradeId?.message) || undefined}
+            className={fieldInputClass}
+            {...register("gradeId")}
+            defaultValue={data?.gradeId ?? ""}
+          >
+            <option value="" disabled>
+              Pilih tingkat kelas
+            </option>
+            {grades.map((grade: { id: number; level: number }) => (
+              <option value={grade.id} key={grade.id}>
+                Tingkat {grade.level}
+              </option>
+            ))}
+          </select>
+          {errors.gradeId?.message && (
+            <p className={fieldErrorClass}>
+              {errors.gradeId.message.toString()}
+            </p>
+          )}
+        </div>
       </div>
 
       <button type="submit" className={submitButtonClass}>

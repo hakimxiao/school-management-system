@@ -1,6 +1,6 @@
 import Announcements from "@/components/Announcements";
 import BigCalendar from "@/components/BigCalendar";
-import FormModal from "@/components/FormModal";
+import FormContainer from "@/components/FormContainer";
 import Performance from "@/components/Performance";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import Image from "next/image";
@@ -30,7 +30,7 @@ const SingleTeacherPage = async () => {
               <div className="flex items-center gap-4">
                 <h1 className="text-xl font-semibold">Profil Guru</h1>
 
-                <FormModal table="teacher" type="update" data={{}} />
+                <FormContainer table="teacher" type="update" data={{}} />
               </div>
               <p className="text-sm text-gray-500">
                 Informasi siswa dan guru.

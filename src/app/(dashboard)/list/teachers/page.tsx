@@ -1,4 +1,4 @@
-import FormModal from "@/components/FormModal";
+import FormContainer from "@/components/FormContainer";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
@@ -100,8 +100,8 @@ const renderRow = (item: TeacherListItem, role: UserRole) => (
         </Link>
         {role === "admin" && (
           <>
-            <FormModal table="teacher" type="update" data={item} />
-            <FormModal table="teacher" type="delete" id={item.id} />
+            <FormContainer table="teacher" type="update" data={item} />
+            <FormContainer table="teacher" type="delete" id={item.id} />
           </>
         )}
       </div>
@@ -213,7 +213,7 @@ const TeachersListPage = async ({
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
               <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
             </button>
-            {role === "admin" && <FormModal table="teacher" type="create" />}
+            {role === "admin" && <FormContainer table="teacher" type="create" />}
           </div>
         </div>
       </div>

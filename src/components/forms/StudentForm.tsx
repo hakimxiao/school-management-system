@@ -2,143 +2,75 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
-import { useEffect, useId, useMemo, useState } from "react";
+import {
+  useId,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import {
+  studentSchema,
+  type StudentSchema,
+} from "@/lib/formValidationSchemas";
 import InputField from "../InputField";
 import {
   bloodTypeOptions,
+  fieldErrorClass,
+  fieldInputClass,
+  fieldLabelClass,
   FormFieldWrapper,
-  gradeOptions,
   submitButtonClass,
 } from "./form-utils";
-import { SelectField } from "./SelectAndTextareaFields";
-
-type StudentFormData = {
-  id?: string;
-  username?: string;
-  email?: string | null;
-  name?: string;
-  surname?: string;
-  phone?: string | null;
-  address?: string | null;
-  bloodType?: string;
-  sex?: "MALE" | "FEMALE";
-  img?: string | null;
-  parentId?: string;
-  gradeId?: number;
-  grade?: { id: number; level: number };
-  classId?: number;
-  class?: { id: number; name: string };
-};
-
-const createSchema = (isCreate: boolean) =>
-  z.object({
-    username: z
-      .string()
-      .trim()
-      .min(3, { message: "Nama pengguna minimal 3 karakter." })
-      .max(20, { message: "Nama pengguna maksimal 20 karakter." }),
-    email: z
-      .string()
-      .trim()
-      .refine(
-        (value) => value === "" || z.string().email().safeParse(value).success,
-        { message: "Format email tidak valid." },
-      ),
-    password: z
-      .string()
-      .refine((value) => (isCreate ? value.length >= 8 : value === "" || value.length >= 8), {
-        message: "Kata sandi minimal 8 karakter.",
-      }),
-    name: z.string().trim().min(1, { message: "Nama depan wajib diisi." }),
-    surname: z
-      .string()
-      .trim()
-      .min(1, { message: "Nama belakang wajib diisi." }),
-    phone: z.string().trim(),
-    address: z.string().trim(),
-    bloodType: z
-      .string()
-      .trim()
-      .min(1, { message: "Golongan darah wajib dipilih." }),
-    sex: z.enum(["MALE", "FEMALE"], {
-      message: "Jenis kelamin wajib dipilih.",
-    }),
-    parentId: z
-      .string()
-      .trim()
-      .min(1, { message: "ID orang tua/wali wajib diisi." }),
-    gradeId: z
-      .string()
-      .trim()
-      .min(1, { message: "Tingkat kelas wajib dipilih." }),
-    classId: z
-      .string()
-      .trim()
-      .refine((value) => Number.isInteger(Number(value)) && Number(value) > 0, {
-        message: "ID kelas harus berupa angka positif.",
-      }),
-    img: z.any().optional(),
-  });
-
-type Inputs = z.infer<ReturnType<typeof createSchema>>;
-
-const getDefaultValues = (data?: StudentFormData): Inputs => ({
-  username: data?.username ?? "",
-  email: data?.email ?? "",
-  password: "",
-  name: data?.name ?? "",
-  surname: data?.surname ?? "",
-  phone: data?.phone ?? "",
-  address: data?.address ?? "",
-  bloodType: data?.bloodType ?? "A+",
-  sex: data?.sex === "FEMALE" ? "FEMALE" : "MALE",
-  parentId: data?.parentId ?? "",
-  gradeId: data?.gradeId ? String(data.gradeId) : "1",
-  classId: data?.classId ? String(data.classId) : "",
-  img: undefined,
-});
 
 const StudentForm = ({
   type,
   data,
+  setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
-  data?: StudentFormData;
+  data?: any;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: any;
 }) => {
   const fileInputId = useId();
-  const [selectedFileName, setSelectedFileName] = useState<string | undefined>();
-  const schema = useMemo(() => createSchema(type === "create"), [type]);
+  const bloodTypeSelectId = useId();
+  const sexSelectId = useId();
+  const gradeSelectId = useId();
+  const classSelectId = useId();
+
+  const [img, setImg] = useState<string | undefined>(data?.img ?? undefined);
+  const [selectedFileName, setSelectedFileName] = useState<
+    string | undefined
+  >();
 
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
-  } = useForm<Inputs>({
-    resolver: zodResolver(schema),
-    defaultValues: getDefaultValues(data),
+  } = useForm<StudentSchema>({
+    resolver: zodResolver(studentSchema),
   });
 
-  useEffect(() => {
-    reset(getDefaultValues(data));
-  }, [data, type, reset]);
+  // Catatan React 19 untuk saat menyambungkan src/lib/actions.ts:
+  // const [state, formAction] = useActionState(
+  //   type === "create" ? createStudent : updateStudent,
+  //   { success: false, error: false },
+  // );
 
-  const onSubmit = handleSubmit((formValues) => {
-    console.log({
-      type,
-      id: data?.id,
-      ...formValues,
-      gradeId: Number(formValues.gradeId),
-      classId: Number(formValues.classId),
-    });
+  const onSubmit = handleSubmit((formData) => {
+    console.log({ ...formData, img });
+    // startTransition(() => formAction({ ...formData, img }));
+    void setOpen;
   });
+
+  const { grades = [], classes = [] } = relatedData ?? {};
 
   return (
     <form className="flex flex-col gap-6" onSubmit={onSubmit}>
       <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah siswa" : "Ubah data siswa"}
+        {type === "create" ? "Tambah siswa baru" : "Ubah data siswa"}
       </h1>
 
       <div className="flex flex-col gap-3">
@@ -149,27 +81,41 @@ const StudentForm = ({
           <InputField
             label="Nama pengguna"
             name="username"
+            defaultValue={data?.username}
             register={register}
-            error={errors.username}
-            inputProps={{ placeholder: "Contoh: siswa1" }}
+            error={errors?.username}
+            inputProps={{
+              placeholder: "Contoh: siswa1",
+              autoComplete: "username",
+              autoCorrect: "off",
+              autoCapitalize: "none",
+              spellCheck: false,
+            }}
           />
           <InputField
-            label="Email (opsional)"
+            label="Email"
             name="email"
             type="email"
+            defaultValue={data?.email ?? ""}
             register={register}
-            error={errors.email}
-            inputProps={{ placeholder: "siswa@sekolah.sch.id" }}
+            error={errors?.email}
+            inputProps={{
+              placeholder: "siswa@sekolah.sch.id",
+              autoComplete: "email",
+              autoCorrect: "off",
+              autoCapitalize: "none",
+              spellCheck: false,
+            }}
           />
           <InputField
-            label={
-              type === "create" ? "Kata sandi" : "Kata sandi baru (opsional)"
-            }
+            label="Kata sandi"
             name="password"
             type="password"
+            defaultValue={data?.password}
             register={register}
-            error={errors.password}
+            error={errors?.password}
             inputProps={{
+              autoComplete: "new-password",
               placeholder:
                 type === "create"
                   ? "Minimal 8 karakter"
@@ -183,126 +129,212 @@ const StudentForm = ({
         <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
           Informasi pribadi
         </span>
+
+        <FormFieldWrapper
+          label="Foto profil (opsional)"
+          helperText={
+            selectedFileName
+              ? `Dipilih: ${selectedFileName}`
+              : img
+                ? "Foto saat ini tersimpan."
+                : "Format JPG/PNG"
+          }
+          className="sm:w-1/2 lg:w-1/3"
+        >
+          <label
+            htmlFor={fileInputId}
+            className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-xs text-gray-600 ring-[1.5px] ring-gray-300 hover:bg-slate-50"
+          >
+            <Image
+              src="/upload.png"
+              alt="Unggah foto"
+              width={24}
+              height={24}
+            />
+            <span className="truncate">
+              {selectedFileName ?? "Unggah foto"}
+            </span>
+          </label>
+          <input
+            type="file"
+            accept="image/*"
+            id={fileInputId}
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              setSelectedFileName(file?.name);
+              if (!file) {
+                setImg(data?.img ?? undefined);
+              }
+            }}
+          />
+        </FormFieldWrapper>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InputField
             label="Nama depan"
             name="name"
+            defaultValue={data?.name}
             register={register}
             error={errors.name}
           />
           <InputField
             label="Nama belakang"
             name="surname"
+            defaultValue={data?.surname}
             register={register}
             error={errors.surname}
           />
           <InputField
-            label="Nomor telepon (opsional)"
+            label="Nomor telepon"
             name="phone"
+            defaultValue={data?.phone ?? ""}
             register={register}
             error={errors.phone}
-            inputProps={{ placeholder: "0812-xxxx-xxxx" }}
+            inputProps={{
+              placeholder: "0812-xxxx-xxxx",
+              autoComplete: "tel",
+            }}
           />
           <InputField
-            label="Alamat (opsional)"
+            label="Alamat"
             name="address"
+            defaultValue={data?.address ?? ""}
             register={register}
             error={errors.address}
-            className="sm:col-span-2"
+            inputProps={{ autoComplete: "street-address" }}
           />
-          <SelectField
-            label="Golongan darah"
-            name="bloodType"
-            register={register}
-            error={errors.bloodType}
-            options={bloodTypeOptions.map((item) => ({
-              value: item,
-              label: item,
-            }))}
-          />
-          <SelectField
-            label="Jenis kelamin"
-            name="sex"
-            register={register}
-            error={errors.sex}
-            options={[
-              { value: "MALE", label: "Laki-laki" },
-              { value: "FEMALE", label: "Perempuan" },
-            ]}
-          />
-          <FormFieldWrapper
-            label="Foto profil (opsional)"
-            helperText={
-              selectedFileName
-                ? `Dipilih: ${selectedFileName}`
-                : data?.img
-                  ? "Foto saat ini tersimpan. Unggah file baru untuk mengganti."
-                  : "Format JPG/PNG"
-            }
-          >
-            <label
-              htmlFor={fileInputId}
-              className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-xs text-gray-600 ring-[1.5px] ring-gray-300 hover:bg-slate-50"
-            >
-              <Image
-                src="/upload.png"
-                alt="Unggah foto"
-                width={20}
-                height={20}
-              />
-              <span className="truncate">
-                {selectedFileName ?? "Pilih file foto"}
-              </span>
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              {...register("img", {
-                onChange: (event) => {
-                  const file = (event.target as HTMLInputElement).files?.[0];
-                  setSelectedFileName(file?.name);
-                },
-              })}
-              className="hidden"
-              id={fileInputId}
-            />
-          </FormFieldWrapper>
-        </div>
-      </div>
 
-      <div className="flex flex-col gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-          Akademik & orang tua
-        </span>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={bloodTypeSelectId} className={fieldLabelClass}>
+              Golongan darah
+            </label>
+            <select
+              id={bloodTypeSelectId}
+              aria-invalid={Boolean(errors.bloodType?.message) || undefined}
+              className={fieldInputClass}
+              {...register("bloodType")}
+              defaultValue={data?.bloodType ?? ""}
+            >
+              <option value="" disabled>
+                Pilih golongan darah
+              </option>
+              {bloodTypeOptions.map((item) => (
+                <option value={item} key={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+            {errors.bloodType?.message && (
+              <p className={fieldErrorClass}>
+                {errors.bloodType.message.toString()}
+              </p>
+            )}
+          </div>
+
           <InputField
             label="ID Orang Tua / Wali"
             name="parentId"
+            defaultValue={data?.parentId}
             register={register}
             error={errors.parentId}
             inputProps={{ placeholder: "Contoh: parentId1" }}
           />
-          <SelectField
-            label="Tingkat kelas"
-            name="gradeId"
-            register={register}
-            error={errors.gradeId}
-            options={gradeOptions.map((level) => ({
-              value: String(level),
-              label: `Tingkat ${level}`,
-            }))}
-          />
-          <InputField
-            label="ID Kelas"
-            name="classId"
-            type="number"
-            register={register}
-            error={errors.classId}
-            helperText={
-              data?.class?.name ? `Kelas saat ini: ${data.class.name}` : undefined
-            }
-            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-          />
+
+          {data?.id !== undefined && (
+            <InputField
+              label="Id"
+              name="id"
+              defaultValue={data.id}
+              register={register}
+              error={errors?.id}
+              hidden
+            />
+          )}
+
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={sexSelectId} className={fieldLabelClass}>
+              Jenis kelamin
+            </label>
+            <select
+              id={sexSelectId}
+              aria-invalid={Boolean(errors.sex?.message) || undefined}
+              className={fieldInputClass}
+              {...register("sex")}
+              defaultValue={data?.sex ?? "MALE"}
+            >
+              <option value="MALE">Laki-laki</option>
+              <option value="FEMALE">Perempuan</option>
+            </select>
+            {errors.sex?.message && (
+              <p className={fieldErrorClass}>
+                {errors.sex.message.toString()}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={gradeSelectId} className={fieldLabelClass}>
+              Tingkat kelas
+            </label>
+            <select
+              id={gradeSelectId}
+              aria-invalid={Boolean(errors.gradeId?.message) || undefined}
+              className={fieldInputClass}
+              {...register("gradeId")}
+              defaultValue={data?.gradeId ?? ""}
+            >
+              <option value="" disabled>
+                Pilih tingkat kelas
+              </option>
+              {grades.map((grade: { id: number; level: number }) => (
+                <option value={grade.id} key={grade.id}>
+                  Tingkat {grade.level}
+                </option>
+              ))}
+            </select>
+            {errors.gradeId?.message && (
+              <p className={fieldErrorClass}>
+                {errors.gradeId.message.toString()}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={classSelectId} className={fieldLabelClass}>
+              Kelas
+            </label>
+            <select
+              id={classSelectId}
+              aria-invalid={Boolean(errors.classId?.message) || undefined}
+              className={fieldInputClass}
+              {...register("classId")}
+              defaultValue={data?.classId ?? ""}
+            >
+              <option value="" disabled>
+                Pilih kelas
+              </option>
+              {classes.map(
+                (classItem: {
+                  id: number;
+                  name: string;
+                  capacity: number;
+                  _count: { students: number };
+                }) => (
+                  <option value={classItem.id} key={classItem.id}>
+                    ({classItem.name} -{" "}
+                    {classItem._count.students + "/" + classItem.capacity}{" "}
+                    kapasitas)
+                  </option>
+                ),
+              )}
+            </select>
+            {errors.classId?.message && (
+              <p className={fieldErrorClass}>
+                {errors.classId.message.toString()}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 

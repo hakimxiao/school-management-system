@@ -2,21 +2,15 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useEffect, useState, type JSX } from "react";
+import {
+  useEffect,
+  useState,
+  type Dispatch,
+  type JSX,
+  type SetStateAction,
+} from "react";
 import { createPortal } from "react-dom";
-
-// import ParentForm from "./forms/ParentForm";
-// import SubjectForm from "./forms/SubjectForm";
-// import ClassForm from "./forms/ClassForm";
-// import LessonForm from "./forms/LessonForm";
-// import ExamForm from "./forms/ExamForm";
-// import AssignmentForm from "./forms/AssignmentForm";
-// import ResultForm from "./forms/ResultForm";
-// import AttendanceForm from "./forms/AttendanceForm";
-// import EventForm from "./forms/EventForm";
-// import AnnouncementForm from "./forms/AnnouncementForm";
-// import TeacherForm from "./forms/TeacherForm";
-// import StudentForm from "./forms/StudentForm";
+import type { FormContainerProps } from "./FormContainer";
 
 // LAZY LOADING : BERGUNA JIKA MENGGUNAKAN HOOKS USE CLIENT YANG BANYAK UNTUK PERFORMANCE RENDER
 const TeacherForm = dynamic(() => import("./forms/TeacherForm"), {
@@ -57,20 +51,66 @@ const AnnouncementForm = dynamic(() => import("./forms/AnnouncementForm"), {
 });
 
 const forms: {
-  [key: string]: (type: "create" | "update", data?: any) => JSX.Element;
+  [key: string]: (
+    setOpen: Dispatch<SetStateAction<boolean>>,
+    type: "create" | "update",
+    data?: any,
+    relatedData?: any,
+  ) => JSX.Element;
 } = {
-  teacher: (type, data) => <TeacherForm type={type} data={data} />,
-  student: (type, data) => <StudentForm type={type} data={data} />,
-  parent: (type, data) => <ParentForm type={type} data={data} />,
-  subject: (type, data) => <SubjectForm type={type} data={data} />,
-  class: (type, data) => <ClassForm type={type} data={data} />,
-  lesson: (type, data) => <LessonForm type={type} data={data} />,
-  exam: (type, data) => <ExamForm type={type} data={data} />,
-  assignment: (type, data) => <AssignmentForm type={type} data={data} />,
-  result: (type, data) => <ResultForm type={type} data={data} />,
-  attendance: (type, data) => <AttendanceForm type={type} data={data} />,
-  event: (type, data) => <EventForm type={type} data={data} />,
-  announcement: (type, data) => <AnnouncementForm type={type} data={data} />,
+  subject: (setOpen, type, data, relatedData) => (
+    <SubjectForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
+  ),
+  class: (setOpen, type, data, relatedData) => (
+    <ClassForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
+  ),
+  teacher: (setOpen, type, data, relatedData) => (
+    <TeacherForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
+  ),
+  student: (setOpen, type, data, relatedData) => (
+    <StudentForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
+  ),
+  exam: (setOpen, type, data, relatedData) => (
+    <ExamForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
+  ),
+  parent: (_setOpen, type, data) => <ParentForm type={type} data={data} />,
+  lesson: (_setOpen, type, data) => <LessonForm type={type} data={data} />,
+  assignment: (_setOpen, type, data) => (
+    <AssignmentForm type={type} data={data} />
+  ),
+  result: (_setOpen, type, data) => <ResultForm type={type} data={data} />,
+  attendance: (_setOpen, type, data) => (
+    <AttendanceForm type={type} data={data} />
+  ),
+  event: (_setOpen, type, data) => <EventForm type={type} data={data} />,
+  announcement: (_setOpen, type, data) => (
+    <AnnouncementForm type={type} data={data} />
+  ),
 };
 
 const tableLabels = {
@@ -88,29 +128,51 @@ const tableLabels = {
   announcement: "pengumuman",
 } as const;
 
+const FormContent = ({
+  table,
+  type,
+  data,
+  id,
+  relatedData,
+  setOpen,
+}: FormContainerProps & {
+  relatedData?: any;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+}) => {
+  // TODO: Sambungkan deleteActionMap[table] dari "@/lib/actions" menggunakan useActionState (React 19)
+  if (type === "delete" && id !== undefined) {
+    return (
+      <form action="" className="p-4 flex flex-col gap-4">
+        <input type="hidden" name="id" defaultValue={id} />
+        <span className="text-center font-medium">
+          Data {tableLabels[table]} akan dihapus secara permanen. Apakah Anda
+          yakin?
+        </span>
+
+        <button
+          type="submit"
+          className="bg-red-700 text-white py-2 px-4 rounded-md border-none w-max self-center hover:bg-red-800"
+        >
+          Hapus
+        </button>
+      </form>
+    );
+  }
+
+  if (type === "create" || type === "update") {
+    return forms[table](setOpen, type, data, relatedData);
+  }
+
+  return <>Formulir tidak ditemukan</>;
+};
+
 const FormModal = ({
   table,
   type,
   data,
   id,
-}: {
-  table:
-    | "teacher"
-    | "student"
-    | "parent"
-    | "subject"
-    | "class"
-    | "lesson"
-    | "exam"
-    | "assignment"
-    | "result"
-    | "attendance"
-    | "event"
-    | "announcement";
-  type: "create" | "update" | "delete";
-  data?: any;
-  id?: string | number;
-}) => {
+  relatedData,
+}: FormContainerProps & { relatedData?: any }) => {
   const size = type === "create" ? "w-8 h-8" : "w-7 h-7";
   const bgColor =
     type === "create"
@@ -134,27 +196,10 @@ const FormModal = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
-  const renderForm = () => {
-    return type === "delete" && id ? (
-      <form action="" className="p-4 flex flex-col gap-4">
-        <span className="text-center font-medium ">
-          Data {tableLabels[table]} akan dihapus secara permanen. Apakah Anda yakin?
-        </span>
-
-        <button className="bg-red-400 text-white py-2 px-4 rounded-md border-none w-max self-center hover:bg-red-700">
-          Hapus
-        </button>
-      </form>
-    ) : type === "create" || type === "update" ? (
-      forms[table](type, data)
-    ) : (
-      "Formulir tidak ditemukan"
-    );
-  };
-
   return (
     <>
       <button
+        type="button"
         className={`${size} flex items-center justify-center rounded-full ${bgColor}`}
         onClick={() => setOpen(true)}
       >
@@ -184,7 +229,14 @@ const FormModal = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           >
             <div className="relative max-h-[90vh] w-full overflow-y-auto rounded-lg bg-white p-6 shadow-2xl sm:w-[90%] md:w-[70%] lg:w-[60%] xl:w-[50%] 2xl:w-[40%]">
-              {renderForm()}
+              <FormContent
+                table={table}
+                type={type}
+                data={data}
+                id={id}
+                relatedData={relatedData}
+                setOpen={setOpen}
+              />
               <button
                 type="button"
                 aria-label="Tutup modal"
