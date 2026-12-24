@@ -1,11 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import { formatDateInput, submitButtonClass } from "./form-utils";
+import {
+  formatDateInput,
+  FormFooter,
+  FormHeader,
+  FormSection,
+} from "./form-utils";
 import { TextareaField } from "./SelectAndTextareaFields";
 
 type AnnouncementFormData = {
@@ -55,9 +60,11 @@ const getDefaultValues = (data?: AnnouncementFormData): Inputs => ({
 const AnnouncementForm = ({
   type,
   data,
+  setOpen,
 }: {
   type: "create" | "update";
   data?: AnnouncementFormData;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const {
     register,
@@ -85,54 +92,70 @@ const AnnouncementForm = ({
   });
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah pengumuman" : "Ubah data pengumuman"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={
+          type === "create"
+            ? "Buat Pengumuman Baru"
+            : "Perbarui Pengumuman"
+        }
+        subtitle="Sampaikan informasi resmi sekolah kepada seluruh kelas atau kelas tertentu."
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <InputField
-          label="Judul pengumuman"
-          name="title"
-          register={register}
-          error={errors.title}
-          className="sm:col-span-2"
-          inputProps={{ placeholder: "Contoh: Informasi Jadwal Penilaian Harian" }}
-        />
-        <InputField
-          label="Tanggal pengumuman"
-          name="date"
-          type="date"
-          register={register}
-          error={errors.date}
-        />
-        <InputField
-          label="ID Kelas (opsional)"
-          name="classId"
-          type="number"
-          register={register}
-          error={errors.classId}
-          helperText={
-            data?.class?.name
-              ? `Kelas saat ini: ${data.class.name}. Kosongkan untuk semua kelas.`
-              : "Kosongkan jika pengumuman berlaku untuk semua kelas."
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-        <TextareaField
-          label="Isi pengumuman"
-          name="description"
-          register={register}
-          error={errors.description}
-          rows={4}
-          placeholder="Tuliskan isi pengumuman..."
-          className="sm:col-span-2"
-        />
-      </div>
+      <FormSection
+        title="Rincian Pengumuman"
+        description="Kosongkan ID Kelas bila pengumuman berlaku bagi seluruh kelas."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="Judul pengumuman"
+            name="title"
+            register={register}
+            error={errors.title}
+            className="sm:col-span-2"
+            inputProps={{
+              placeholder: "Contoh: Informasi Jadwal Penilaian Harian",
+            }}
+          />
+          <InputField
+            label="Tanggal terbit"
+            name="date"
+            type="date"
+            register={register}
+            error={errors.date}
+          />
+          <InputField
+            label="ID Kelas (opsional)"
+            name="classId"
+            type="number"
+            register={register}
+            error={errors.classId}
+            helperText={
+              data?.class?.name
+                ? `Saat ini: ${data.class.name}. Kosongkan untuk semua kelas.`
+                : "Kosongkan untuk semua kelas"
+            }
+            inputProps={{ min: 1, placeholder: "Semua kelas" }}
+          />
+          <TextareaField
+            label="Isi pengumuman"
+            name="description"
+            register={register}
+            error={errors.description}
+            rows={4}
+            placeholder="Tuliskan isi pengumuman secara ringkas dan jelas..."
+            className="sm:col-span-2"
+          />
+        </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormFooter
+        type={type}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Terbitkan Pengumuman"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

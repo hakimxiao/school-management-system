@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useId } from "react";
 import type { FieldError, UseFormRegister } from "react-hook-form";
 import {
   fieldInputClass,
+  fieldSelectClass,
   FormFieldWrapper,
+  SelectChevron,
 } from "./form-utils";
 
 type SelectOption = {
@@ -15,6 +17,7 @@ export function SelectField({
   name,
   register,
   options,
+  defaultValue,
   placeholder,
   error,
   helperText,
@@ -24,26 +27,43 @@ export function SelectField({
   name: string;
   register: UseFormRegister<any>;
   options: readonly SelectOption[];
+  defaultValue?: string | number;
   placeholder?: string;
   error?: FieldError;
   helperText?: string;
   className?: string;
 }) {
+  const selectId = useId();
+
   return (
     <FormFieldWrapper
       label={label}
+      htmlFor={selectId}
       error={error}
       helperText={helperText}
       className={className}
     >
-      <select {...register(name)} className={fieldInputClass}>
-        {placeholder && <option value="">{placeholder}</option>}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={selectId}
+          defaultValue={defaultValue}
+          aria-invalid={Boolean(error?.message) || undefined}
+          {...register(name)}
+          className={fieldSelectClass}
+        >
+          {placeholder && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <SelectChevron />
+      </div>
     </FormFieldWrapper>
   );
 }
@@ -53,6 +73,7 @@ export function TextareaField({
   name,
   register,
   rows = 3,
+  defaultValue,
   placeholder,
   error,
   helperText,
@@ -62,23 +83,30 @@ export function TextareaField({
   name: string;
   register: UseFormRegister<any>;
   rows?: number;
+  defaultValue?: string;
   placeholder?: string;
   error?: FieldError;
   helperText?: string;
   className?: string;
 }) {
+  const textareaId = useId();
+
   return (
     <FormFieldWrapper
       label={label}
+      htmlFor={textareaId}
       error={error}
       helperText={helperText}
       className={className}
     >
       <textarea
+        id={textareaId}
         rows={rows}
+        defaultValue={defaultValue}
         placeholder={placeholder}
+        aria-invalid={Boolean(error?.message) || undefined}
         {...register(name)}
-        className={fieldInputClass}
+        className={`${fieldInputClass} min-h-[92px] resize-y`}
       />
     </FormFieldWrapper>
   );

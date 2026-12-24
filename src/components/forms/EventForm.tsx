@@ -1,11 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import { formatDateTimeLocalInput, submitButtonClass } from "./form-utils";
+import {
+  formatDateTimeLocalInput,
+  FormFooter,
+  FormHeader,
+  FormSection,
+} from "./form-utils";
 import { TextareaField } from "./SelectAndTextareaFields";
 
 type EventFormData = {
@@ -38,7 +43,8 @@ const schema = z
       .trim()
       .refine(
         (value) =>
-          value === "" || (Number.isInteger(Number(value)) && Number(value) > 0),
+          value === "" ||
+          (Number.isInteger(Number(value)) && Number(value) > 0),
         { message: "ID kelas harus berupa angka positif." },
       ),
   })
@@ -63,9 +69,11 @@ const getDefaultValues = (data?: EventFormData): Inputs => ({
 const EventForm = ({
   type,
   data,
+  setOpen,
 }: {
   type: "create" | "update";
   data?: EventFormData;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const {
     register,
@@ -94,60 +102,72 @@ const EventForm = ({
   });
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah agenda" : "Ubah data agenda"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={
+          type === "create" ? "Tambah Agenda Sekolah" : "Perbarui Data Agenda"
+        }
+        subtitle="Publikasikan jadwal kegiatan sekolah secara umum atau khusus untuk kelas tertentu."
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <InputField
-          label="Judul agenda"
-          name="title"
-          register={register}
-          error={errors.title}
-          inputProps={{ placeholder: "Contoh: Pekan Literasi Sekolah" }}
-        />
-        <InputField
-          label="ID Kelas (opsional)"
-          name="classId"
-          type="number"
-          register={register}
-          error={errors.classId}
-          helperText={
-            data?.class?.name
-              ? `Kelas saat ini: ${data.class.name}. Kosongkan untuk semua kelas.`
-              : "Kosongkan jika agenda berlaku untuk semua kelas."
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-        <InputField
-          label="Waktu mulai"
-          name="startTime"
-          type="datetime-local"
-          register={register}
-          error={errors.startTime}
-        />
-        <InputField
-          label="Waktu selesai"
-          name="endTime"
-          type="datetime-local"
-          register={register}
-          error={errors.endTime}
-        />
-        <TextareaField
-          label="Deskripsi agenda"
-          name="description"
-          register={register}
-          error={errors.description}
-          rows={3}
-          placeholder="Tuliskan rincian kegiatan agenda..."
-          className="sm:col-span-2"
-        />
-      </div>
+      <FormSection
+        title="Informasi Kegiatan"
+        description="Kosongkan ID Kelas bila agenda ditujukan bagi seluruh warga sekolah."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="Judul agenda"
+            name="title"
+            register={register}
+            error={errors.title}
+            inputProps={{ placeholder: "Contoh: Pekan Literasi Sekolah" }}
+          />
+          <InputField
+            label="ID Kelas (opsional)"
+            name="classId"
+            type="number"
+            register={register}
+            error={errors.classId}
+            helperText={
+              data?.class?.name
+                ? `Saat ini: ${data.class.name}. Kosongkan untuk semua kelas.`
+                : "Kosongkan untuk semua kelas"
+            }
+            inputProps={{ min: 1, placeholder: "Semua kelas" }}
+          />
+          <InputField
+            label="Waktu mulai"
+            name="startTime"
+            type="datetime-local"
+            register={register}
+            error={errors.startTime}
+          />
+          <InputField
+            label="Waktu selesai"
+            name="endTime"
+            type="datetime-local"
+            register={register}
+            error={errors.endTime}
+          />
+          <TextareaField
+            label="Deskripsi agenda"
+            name="description"
+            register={register}
+            error={errors.description}
+            rows={3}
+            placeholder="Tuliskan rincian kegiatan, lokasi, atau perlengkapan yang diperlukan..."
+            className="sm:col-span-2"
+          />
+        </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormFooter
+        type={type}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Agenda"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

@@ -1,11 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import { submitButtonClass } from "./form-utils";
+import { FormFooter, FormHeader, FormSection } from "./form-utils";
 
 type ResultFormData = {
   id?: number;
@@ -57,7 +57,10 @@ type Inputs = z.infer<typeof schema>;
 const getDefaultValues = (data?: ResultFormData): Inputs => ({
   score: data?.score !== undefined ? String(data.score) : "",
   studentId: data?.studentId ?? "",
-  examId: data?.examId !== undefined && data.examId !== null ? String(data.examId) : "",
+  examId:
+    data?.examId !== undefined && data.examId !== null
+      ? String(data.examId)
+      : "",
   assignmentId:
     data?.assignmentId !== undefined && data.assignmentId !== null
       ? String(data.assignmentId)
@@ -67,9 +70,11 @@ const getDefaultValues = (data?: ResultFormData): Inputs => ({
 const ResultForm = ({
   type,
   data,
+  setOpen,
 }: {
   type: "create" | "update";
   data?: ResultFormData;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const {
     register,
@@ -103,57 +108,81 @@ const ResultForm = ({
   });
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah nilai" : "Ubah data nilai"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={
+          type === "create" ? "Input Nilai Siswa" : "Perbarui Nilai Siswa"
+        }
+        subtitle="Catat hasil capaian evaluasi siswa untuk ujian ataupun penugasan."
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <InputField
-          label="ID Siswa"
-          name="studentId"
-          register={register}
-          error={errors.studentId}
-          helperText={studentName ? `Siswa saat ini: ${studentName}` : undefined}
-          inputProps={{ placeholder: "Contoh: student1" }}
-        />
-        <InputField
-          label="Nilai (0 - 100)"
-          name="score"
-          type="number"
-          register={register}
-          error={errors.score}
-          inputProps={{ min: 0, max: 100, placeholder: "Contoh: 85" }}
-        />
-        <InputField
-          label="ID Ujian (opsional)"
-          name="examId"
-          type="number"
-          register={register}
-          error={errors.examId}
-          helperText={
-            data?.exam?.title ? `Ujian: ${data.exam.title}` : "Isi jika nilai ujian"
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-        <InputField
-          label="ID Tugas (opsional)"
-          name="assignmentId"
-          type="number"
-          register={register}
-          error={errors.assignmentId}
-          helperText={
-            data?.assignment?.title
-              ? `Tugas: ${data.assignment.title}`
-              : "Isi jika nilai tugas"
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-      </div>
+      <FormSection
+        title="Capaian Siswa"
+        description="Masukkan ID siswa beserta perolehan skor dalam skala 0 hingga 100."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="ID Siswa"
+            name="studentId"
+            register={register}
+            error={errors.studentId}
+            helperText={
+              studentName ? `Siswa saat ini: ${studentName}` : undefined
+            }
+            inputProps={{ placeholder: "Contoh: student1" }}
+          />
+          <InputField
+            label="Skor nilai (0 - 100)"
+            name="score"
+            type="number"
+            register={register}
+            error={errors.score}
+            inputProps={{ min: 0, max: 100, placeholder: "Contoh: 88" }}
+          />
+        </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormSection
+        title="Sumber Penilaian"
+        description="Isi salah satu antara ID ujian atau ID tugas yang dinilai."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="ID Ujian (opsional)"
+            name="examId"
+            type="number"
+            register={register}
+            error={errors.examId}
+            helperText={
+              data?.exam?.title
+                ? `Ujian: ${data.exam.title}`
+                : "Isi bila merupakan nilai ujian"
+            }
+            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          />
+          <InputField
+            label="ID Tugas (opsional)"
+            name="assignmentId"
+            type="number"
+            register={register}
+            error={errors.assignmentId}
+            helperText={
+              data?.assignment?.title
+                ? `Tugas: ${data.assignment.title}`
+                : "Isi bila merupakan nilai tugas"
+            }
+            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          />
+        </div>
+      </FormSection>
+
+      <FormFooter
+        type={type}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Simpan Nilai"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

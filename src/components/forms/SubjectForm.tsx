@@ -1,18 +1,28 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId, type Dispatch, type SetStateAction } from "react";
-import { useForm } from "react-hook-form";
+import { createSubject, updateSubject } from "@/lib/actions";
 import {
   subjectSchema,
   type SubjectSchema,
 } from "@/lib/formValidationSchemas";
+import { useRouter } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import { useForm } from "react-hook-form";
 import InputField from "../InputField";
 import {
-  fieldErrorClass,
-  fieldInputClass,
-  fieldLabelClass,
-  submitButtonClass,
+  FormErrorBanner,
+  FormFooter,
+  FormHeader,
+  FormSection,
+  MultiSelectChips,
+  notifyToast,
 } from "./form-utils";
 
 const SubjectForm = ({
@@ -26,31 +36,6 @@ const SubjectForm = ({
   setOpen?: Dispatch<SetStateAction<boolean>>;
   relatedData?: any;
 }) => {
-  const teachersSelectId = useId();
-  const teachersErrorId = `${teachersSelectId}-error`;
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<SubjectSchema>({
-    resolver: zodResolver(subjectSchema),
-  });
-
-  // Catatan React 19 untuk saat menyambungkan src/lib/actions.ts:
-  // const [state, formAction] = useActionState(
-  //   type === "create" ? createSubject : updateSubject,
-  //   { success: false, error: false },
-  // );
-
-  const onSubmit = handleSubmit((formData) => {
-    console.log(formData);
-    // startTransition(() => formAction(formData));
-    void setOpen;
-  });
-
-  const { teachers = [] } = relatedData ?? {};
-
   const defaultTeachers: string[] =
     data?.teachers
       ?.map((item: any) =>
@@ -60,22 +45,100 @@ const SubjectForm = ({
       )
       .filter(Boolean) ?? [];
 
-  return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create"
-          ? "Tambah mata pelajaran baru"
-          : "Ubah data mata pelajaran"}
-      </h1>
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<SubjectSchema>({
+    resolver: zodResolver(subjectSchema),
+    defaultValues: {
+      ...(data?.id !== undefined ? { id: Number(data.id) } : {}),
+      name: data?.name ?? "",
+      teachers: defaultTeachers,
+    },
+  });
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  const [state, formAction, isPending] = useActionState(
+    type === "create" ? createSubject : updateSubject,
+    {
+      success: false,
+      error: false,
+    },
+  );
+
+  const onSubmit = handleSubmit((formData) => {
+    startTransition(() => {
+      formAction(formData);
+    });
+  });
+
+  const router = useRouter();
+
+  useEffect(() => {
+    if (state.success) {
+      notifyToast(
+        "success",
+        type === "create"
+          ? "Mata pelajaran ditambahkan"
+          : "Mata pelajaran diperbarui",
+        type === "create"
+          ? "Data mata pelajaran baru telah tersimpan di kurikulum."
+          : "Perubahan mata pelajaran dan guru pengampu telah disimpan.",
+      );
+      setOpen?.(false);
+      router.refresh();
+    } else if (state.error) {
+      notifyToast(
+        "error",
+        type === "create"
+          ? "Gagal menambah mata pelajaran"
+          : "Gagal memperbarui mata pelajaran",
+        state.message ?? "Silakan periksa kembali data yang dimasukkan.",
+      );
+    }
+  }, [state, router, setOpen, type]);
+
+  const { teachers = [] } = relatedData ?? {};
+
+  const teacherOptions = teachers.map(
+    (teacher: { id: string; name: string; surname: string }) => ({
+      value: teacher.id,
+      label: `${teacher.name} ${teacher.surname}`,
+    }),
+  );
+
+  return (
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={
+          type === "create"
+            ? "Tambah Mata Pelajaran"
+            : "Perbarui Mata Pelajaran"
+        }
+        subtitle="Atur nama mata pelajaran beserta daftar guru pengampu yang bertanggung jawab."
+      />
+
+      {state.error && (
+        <FormErrorBanner
+          message={
+            state.message ?? "Terjadi kendala saat menyimpan mata pelajaran."
+          }
+        />
+      )}
+
+      <FormSection
+        title="Informasi Kurikulum"
+        description="Gunakan nama resmi mata pelajaran sesuai struktur kurikulum sekolah."
+      >
         <InputField
           label="Nama mata pelajaran"
           name="name"
           defaultValue={data?.name}
           register={register}
           error={errors?.name}
-          inputProps={{ placeholder: "Contoh: Matematika" }}
+          inputProps={{ placeholder: "Contoh: Matematika Peminatan" }}
         />
 
         {data?.id !== undefined && (
@@ -89,40 +152,30 @@ const SubjectForm = ({
           />
         )}
 
-        <div className="flex flex-col gap-1.5 w-full">
-          <label htmlFor={teachersSelectId} className={fieldLabelClass}>
-            Guru pengampu
-          </label>
-          <select
-            id={teachersSelectId}
-            multiple
-            aria-invalid={Boolean(errors.teachers?.message) || undefined}
-            aria-describedby={
-              errors.teachers?.message ? teachersErrorId : undefined
-            }
-            className={fieldInputClass}
-            {...register("teachers")}
-            defaultValue={defaultTeachers}
-          >
-            {teachers.map(
-              (teacher: { id: string; name: string; surname: string }) => (
-                <option value={teacher.id} key={teacher.id}>
-                  {teacher.name + " " + teacher.surname}
-                </option>
-              ),
-            )}
-          </select>
-          {errors.teachers?.message && (
-            <p id={teachersErrorId} className={fieldErrorClass}>
-              {errors.teachers.message.toString()}
-            </p>
-          )}
-        </div>
-      </div>
+        <MultiSelectChips
+          label="Guru pengampu (opsional)"
+          options={teacherOptions}
+          defaultSelected={defaultTeachers}
+          onChange={(values) =>
+            setValue("teachers", values, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+          error={errors.teachers}
+          helperText="Klik kartu nama guru untuk memilih atau membatalkan lebih dari satu pengampu."
+          searchPlaceholder="Cari nama guru pengampu..."
+          emptyText="Belum ada data guru terdaftar."
+        />
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormFooter
+        type={type}
+        isPending={isPending}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Mata Pelajaran"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

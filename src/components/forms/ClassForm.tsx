@@ -1,15 +1,29 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId, type Dispatch, type SetStateAction } from "react";
-import { useForm } from "react-hook-form";
+import { createClass, updateClass } from "@/lib/actions";
 import { classSchema, type ClassSchema } from "@/lib/formValidationSchemas";
+import { useRouter } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import { useForm } from "react-hook-form";
 import InputField from "../InputField";
 import {
-  fieldErrorClass,
-  fieldInputClass,
+  ErrorText,
   fieldLabelClass,
-  submitButtonClass,
+  fieldSelectClass,
+  FormErrorBanner,
+  FormFooter,
+  FormHeader,
+  FormSection,
+  notifyToast,
+  SelectChevron,
 } from "./form-utils";
 
 const ClassForm = ({
@@ -32,118 +46,175 @@ const ClassForm = ({
     formState: { errors },
   } = useForm<ClassSchema>({
     resolver: zodResolver(classSchema),
+    defaultValues: {
+      ...(data?.id !== undefined ? { id: Number(data.id) } : {}),
+      name: data?.name ?? "",
+      ...(data?.capacity !== undefined
+        ? { capacity: Number(data.capacity) }
+        : {}),
+      ...(data?.gradeId !== undefined ? { gradeId: Number(data.gradeId) } : {}),
+      supervisorId: data?.supervisorId ?? "",
+    },
   });
 
-  // Catatan React 19 untuk saat menyambungkan src/lib/actions.ts:
-  // const [state, formAction] = useActionState(
-  //   type === "create" ? createClass : updateClass,
-  //   { success: false, error: false },
-  // );
+  const [state, formAction, isPending] = useActionState(
+    type === "create" ? createClass : updateClass,
+    {
+      success: false,
+      error: false,
+    },
+  );
 
   const onSubmit = handleSubmit((formData) => {
-    console.log(formData);
-    // startTransition(() => formAction(formData));
-    void setOpen;
+    startTransition(() => {
+      formAction(formData);
+    });
   });
+
+  const router = useRouter();
+
+  useEffect(() => {
+    if (state.success) {
+      notifyToast(
+        "success",
+        type === "create" ? "Kelas ditambahkan" : "Kelas diperbarui",
+        type === "create"
+          ? "Data kelas baru telah berhasil disimpan."
+          : "Perubahan data kelas telah berhasil disimpan.",
+      );
+      setOpen?.(false);
+      router.refresh();
+    } else if (state.error) {
+      notifyToast(
+        "error",
+        type === "create" ? "Gagal menambah kelas" : "Gagal memperbarui kelas",
+        state.message ?? "Silakan periksa kembali data yang dimasukkan.",
+      );
+    }
+  }, [state, router, setOpen, type]);
 
   const { teachers = [], grades = [] } = relatedData ?? {};
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah kelas baru" : "Ubah data kelas"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={type === "create" ? "Tambah Kelas Baru" : "Perbarui Data Kelas"}
+        subtitle="Tentukan identitas rombongan belajar, daya tampung siswa, tingkat, dan wali kelas."
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <InputField
-          label="Nama kelas"
-          name="name"
-          defaultValue={data?.name}
-          register={register}
-          error={errors?.name}
-          inputProps={{ placeholder: "Contoh: 4A" }}
+      {state.error && (
+        <FormErrorBanner
+          message={state.message ?? "Terjadi kendala saat menyimpan kelas."}
         />
-        <InputField
-          label="Kapasitas"
-          name="capacity"
-          type="number"
-          defaultValue={data?.capacity}
-          register={register}
-          error={errors?.capacity}
-          inputProps={{ min: 1, placeholder: "Contoh: 20" }}
-        />
+      )}
 
-        {data?.id !== undefined && (
+      <FormSection
+        title="Identitas & Kapasitas"
+        description="Pastikan kode nama kelas unik dan kapasitas sesuai daya tampung ruang."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <InputField
-            label="Id"
-            name="id"
-            defaultValue={data.id}
+            label="Nama kelas"
+            name="name"
+            defaultValue={data?.name}
             register={register}
-            error={errors?.id}
-            hidden
+            error={errors?.name}
+            inputProps={{ placeholder: "Contoh: 4A" }}
           />
-        )}
+          <InputField
+            label="Kapasitas siswa"
+            name="capacity"
+            type="number"
+            defaultValue={data?.capacity}
+            register={register}
+            error={errors?.capacity}
+            inputProps={{ min: 1, placeholder: "Contoh: 25" }}
+          />
 
-        <div className="flex flex-col gap-1.5 w-full">
-          <label htmlFor={supervisorSelectId} className={fieldLabelClass}>
-            Wali kelas
-          </label>
-          <select
-            id={supervisorSelectId}
-            aria-invalid={Boolean(errors.supervisorId?.message) || undefined}
-            className={fieldInputClass}
-            {...register("supervisorId")}
-            defaultValue={data?.supervisorId ?? ""}
-          >
-            <option value="" disabled>
-              Pilih wali kelas
-            </option>
-            {teachers.map(
-              (teacher: { id: string; name: string; surname: string }) => (
-                <option value={teacher.id} key={teacher.id}>
-                  {teacher.name + " " + teacher.surname}
+          {data?.id !== undefined && (
+            <InputField
+              label="Id"
+              name="id"
+              defaultValue={data.id}
+              register={register}
+              error={errors?.id}
+              hidden
+            />
+          )}
+        </div>
+      </FormSection>
+
+      <FormSection
+        title="Tingkat & Wali Kelas"
+        description="Pilih tingkat kelas dan guru yang bertugas sebagai pembina/wali kelas."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={gradeSelectId} className={fieldLabelClass}>
+              Tingkat kelas
+            </label>
+            <div className="relative">
+              <select
+                id={gradeSelectId}
+                aria-invalid={Boolean(errors.gradeId?.message) || undefined}
+                className={fieldSelectClass}
+                {...register("gradeId")}
+                defaultValue={data?.gradeId ?? ""}
+              >
+                <option value="" disabled>
+                  Pilih tingkat kelas
                 </option>
-              ),
-            )}
-          </select>
-          {errors.supervisorId?.message && (
-            <p className={fieldErrorClass}>
-              {errors.supervisorId.message.toString()}
-            </p>
-          )}
-        </div>
+                {grades.map((grade: { id: number; level: number }) => (
+                  <option value={grade.id} key={grade.id}>
+                    Tingkat {grade.level}
+                  </option>
+                ))}
+              </select>
+              <SelectChevron />
+            </div>
+            <ErrorText message={errors.gradeId?.message?.toString()} />
+          </div>
 
-        <div className="flex flex-col gap-1.5 w-full">
-          <label htmlFor={gradeSelectId} className={fieldLabelClass}>
-            Tingkat kelas
-          </label>
-          <select
-            id={gradeSelectId}
-            aria-invalid={Boolean(errors.gradeId?.message) || undefined}
-            className={fieldInputClass}
-            {...register("gradeId")}
-            defaultValue={data?.gradeId ?? ""}
-          >
-            <option value="" disabled>
-              Pilih tingkat kelas
-            </option>
-            {grades.map((grade: { id: number; level: number }) => (
-              <option value={grade.id} key={grade.id}>
-                Tingkat {grade.level}
-              </option>
-            ))}
-          </select>
-          {errors.gradeId?.message && (
-            <p className={fieldErrorClass}>
-              {errors.gradeId.message.toString()}
-            </p>
-          )}
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={supervisorSelectId} className={fieldLabelClass}>
+              Wali kelas
+            </label>
+            <div className="relative">
+              <select
+                id={supervisorSelectId}
+                aria-invalid={
+                  Boolean(errors.supervisorId?.message) || undefined
+                }
+                className={fieldSelectClass}
+                {...register("supervisorId")}
+                defaultValue={data?.supervisorId ?? ""}
+              >
+                <option value="" disabled>
+                  Pilih wali kelas
+                </option>
+                {teachers.map(
+                  (teacher: { id: string; name: string; surname: string }) => (
+                    <option value={teacher.id} key={teacher.id}>
+                      {teacher.name + " " + teacher.surname}
+                    </option>
+                  ),
+                )}
+              </select>
+              <SelectChevron />
+            </div>
+            <ErrorText message={errors.supervisorId?.message?.toString()} />
+          </div>
         </div>
-      </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormFooter
+        type={type}
+        isPending={isPending}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Kelas"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

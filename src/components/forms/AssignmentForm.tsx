@@ -1,11 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import { formatDateTimeLocalInput, submitButtonClass } from "./form-utils";
+import {
+  formatDateTimeLocalInput,
+  FormFooter,
+  FormHeader,
+  FormSection,
+} from "./form-utils";
 
 type AssignmentFormData = {
   id?: number;
@@ -27,9 +32,12 @@ const schema = z
     lessonId: z
       .string()
       .trim()
-      .refine((value) => Number.isInteger(Number(value)) && Number(value) > 0, {
-        message: "ID jadwal pelajaran harus berupa angka positif.",
-      }),
+      .refine(
+        (value) => Number.isInteger(Number(value)) && Number(value) > 0,
+        {
+          message: "ID jadwal pelajaran harus berupa angka positif.",
+        },
+      ),
     startDate: z
       .string()
       .trim()
@@ -56,9 +64,11 @@ const getDefaultValues = (data?: AssignmentFormData): Inputs => ({
 const AssignmentForm = ({
   type,
   data,
+  setOpen,
 }: {
   type: "create" | "update";
   data?: AssignmentFormData;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const {
     register,
@@ -92,49 +102,65 @@ const AssignmentForm = ({
   });
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah tugas" : "Ubah data tugas"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={type === "create" ? "Buat Tugas Baru" : "Perbarui Data Tugas"}
+        subtitle="Atur penugasan siswa beserta tenggat waktu pengumpulan tugas."
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <InputField
-          label="Judul tugas"
-          name="title"
-          register={register}
-          error={errors.title}
-          inputProps={{ placeholder: "Contoh: Tugas Matematika - Latihan 1" }}
-        />
-        <InputField
-          label="ID Jadwal Pelajaran"
-          name="lessonId"
-          type="number"
-          register={register}
-          error={errors.lessonId}
-          helperText={
-            lessonSummary ? `Saat ini: ${lessonSummary}` : undefined
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-        <InputField
-          label="Tanggal & waktu mulai"
-          name="startDate"
-          type="datetime-local"
-          register={register}
-          error={errors.startDate}
-        />
-        <InputField
-          label="Batas pengumpulan"
-          name="dueDate"
-          type="datetime-local"
-          register={register}
-          error={errors.dueDate}
-        />
-      </div>
+      <FormSection
+        title="Informasi Tugas"
+        description="Masukkan judul tugas dan hubungkan dengan jadwal pelajaran."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="Judul tugas"
+            name="title"
+            register={register}
+            error={errors.title}
+            inputProps={{ placeholder: "Contoh: Tugas Matematika - Latihan 1" }}
+          />
+          <InputField
+            label="ID Jadwal Pelajaran"
+            name="lessonId"
+            type="number"
+            register={register}
+            error={errors.lessonId}
+            helperText={lessonSummary ? `Saat ini: ${lessonSummary}` : undefined}
+            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          />
+        </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormSection
+        title="Rentang Pengerjaan"
+        description="Tentukan kapan tugas dibuka dan batas akhir pengumpulan."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="Tanggal & waktu mulai"
+            name="startDate"
+            type="datetime-local"
+            register={register}
+            error={errors.startDate}
+          />
+          <InputField
+            label="Batas pengumpulan"
+            name="dueDate"
+            type="datetime-local"
+            register={register}
+            error={errors.dueDate}
+          />
+        </div>
+      </FormSection>
+
+      <FormFooter
+        type={type}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Tugas"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

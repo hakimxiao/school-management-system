@@ -1,26 +1,36 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Image from "next/image";
+import { createTeacher, updateTeacher } from "@/lib/actions";
 import {
+  teacherSchema,
+  type TeacherSchema,
+} from "@/lib/formValidationSchemas";
+import { useRouter } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
   useId,
   useState,
   type Dispatch,
   type SetStateAction,
 } from "react";
 import { useForm } from "react-hook-form";
-import {
-  teacherSchema,
-  type TeacherSchema,
-} from "@/lib/formValidationSchemas";
 import InputField from "../InputField";
 import {
+  AvatarUploadField,
   bloodTypeOptions,
-  fieldErrorClass,
-  fieldInputClass,
+  ErrorText,
   fieldLabelClass,
-  FormFieldWrapper,
-  submitButtonClass,
+  fieldSelectClass,
+  FormErrorBanner,
+  FormFooter,
+  FormHeader,
+  FormSection,
+  MultiSelectChips,
+  notifyToast,
+  SelectChevron,
 } from "./form-utils";
 
 const TeacherForm = ({
@@ -34,37 +44,10 @@ const TeacherForm = ({
   setOpen?: Dispatch<SetStateAction<boolean>>;
   relatedData?: any;
 }) => {
-  const fileInputId = useId();
   const bloodTypeSelectId = useId();
   const sexSelectId = useId();
-  const subjectsSelectId = useId();
 
   const [img, setImg] = useState<string | undefined>(data?.img ?? undefined);
-  const [selectedFileName, setSelectedFileName] = useState<
-    string | undefined
-  >();
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<TeacherSchema>({
-    resolver: zodResolver(teacherSchema),
-  });
-
-  // Catatan React 19 untuk saat menyambungkan src/lib/actions.ts:
-  // const [state, formAction] = useActionState(
-  //   type === "create" ? createTeacher : updateTeacher,
-  //   { success: false, error: false },
-  // );
-
-  const onSubmit = handleSubmit((formData) => {
-    console.log({ ...formData, img });
-    // startTransition(() => formAction({ ...formData, img }));
-    void setOpen;
-  });
-
-  const { subjects = [] } = relatedData ?? {};
 
   const defaultSubjects: string[] =
     data?.subjects
@@ -75,16 +58,102 @@ const TeacherForm = ({
       )
       .filter(Boolean) ?? [];
 
-  return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah guru baru" : "Ubah data guru"}
-      </h1>
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    formState: { errors },
+  } = useForm<TeacherSchema>({
+    resolver: zodResolver(teacherSchema),
+    defaultValues: {
+      ...(data?.id ? { id: data.id } : {}),
+      username: data?.username ?? "",
+      email: data?.email ?? "",
+      password: "",
+      name: data?.name ?? "",
+      surname: data?.surname ?? "",
+      phone: data?.phone ?? "",
+      address: data?.address ?? "",
+      bloodType: data?.bloodType ?? "",
+      sex: data?.sex ?? "MALE",
+      subjects: defaultSubjects,
+    },
+  });
 
-      <div className="flex flex-col gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-          Informasi akun
-        </span>
+  const [state, formAction, isPending] = useActionState(
+    type === "create" ? createTeacher : updateTeacher,
+    {
+      success: false,
+      error: false,
+    },
+  );
+
+  const onSubmit = handleSubmit((formData) => {
+    if (type === "create" && (!formData.password || formData.password.trim().length < 8)) {
+      setError("password", {
+        type: "manual",
+        message: "Kata sandi wajib diisi minimal 8 karakter!",
+      });
+      return;
+    }
+
+    startTransition(() => {
+      formAction({ ...formData, img });
+    });
+  });
+
+  const router = useRouter();
+
+  useEffect(() => {
+    if (state.success) {
+      notifyToast(
+        "success",
+        type === "create" ? "Guru ditambahkan" : "Data guru diperbarui",
+        type === "create"
+          ? "Akun guru dan data profil telah berhasil disimpan."
+          : "Perubahan data guru dan mata pelajaran telah disimpan.",
+      );
+      setOpen?.(false);
+      router.refresh();
+    } else if (state.error) {
+      notifyToast(
+        "error",
+        type === "create" ? "Gagal menambah guru" : "Gagal memperbarui guru",
+        state.message ?? "Silakan periksa kembali data yang dimasukkan.",
+      );
+    }
+  }, [state, router, setOpen, type]);
+
+  const { subjects = [] } = relatedData ?? {};
+
+  const subjectOptions = subjects.map(
+    (subject: { id: number; name: string }) => ({
+      value: String(subject.id),
+      label: subject.name,
+    }),
+  );
+
+  return (
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={type === "create" ? "Tambah Data Guru" : "Perbarui Data Guru"}
+        subtitle="Kelola akun akses guru, profil pribadi, dan penugasan mata pelajaran."
+      />
+
+      {state.error && (
+        <FormErrorBanner
+          message={
+            state.message ?? "Terjadi kendala saat menyimpan data guru."
+          }
+        />
+      )}
+
+      <FormSection
+        title="Kredensial Akun"
+        description="Digunakan guru untuk masuk ke portal Widyaloka."
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InputField
             label="Nama pengguna"
@@ -92,8 +161,9 @@ const TeacherForm = ({
             defaultValue={data?.username}
             register={register}
             error={errors?.username}
+            helperText="3–20 karakter (huruf, angka, - atau _)."
             inputProps={{
-              placeholder: "Contoh: guru1",
+              placeholder: "Contoh: guru_matematika",
               autoComplete: "username",
               autoCorrect: "off",
               autoCapitalize: "none",
@@ -101,12 +171,13 @@ const TeacherForm = ({
             }}
           />
           <InputField
-            label="Email"
+            label="Email (opsional)"
             name="email"
             type="email"
             defaultValue={data?.email ?? ""}
             register={register}
             error={errors?.email}
+            helperText="Jika diisi, bisa dipakai masuk & terima kode verifikasi."
             inputProps={{
               placeholder: "guru@sekolah.sch.id",
               autoComplete: "email",
@@ -116,27 +187,32 @@ const TeacherForm = ({
             }}
           />
           <InputField
-            label="Kata sandi"
+            label={type === "create" ? "Kata sandi" : "Kata sandi baru"}
             name="password"
             type="password"
             defaultValue={data?.password}
             register={register}
             error={errors?.password}
+            helperText={
+              type === "create"
+                ? "Wajib min. 8 karakter, hindari kata sandi umum."
+                : "Kosongkan jika tidak ingin mengubah kata sandi."
+            }
             inputProps={{
               autoComplete: "new-password",
               placeholder:
                 type === "create"
                   ? "Minimal 8 karakter"
-                  : "Kosongkan jika tidak diubah",
+                  : "Kosongkan bila tetap",
             }}
           />
         </div>
-      </div>
+      </FormSection>
 
-      <div className="flex flex-col gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-          Informasi pribadi
-        </span>
+      <FormSection
+        title="Profil & Kontak Pribadi"
+        description="Data identitas lengkap guru beserta informasi kontak aktif."
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InputField
             label="Nama depan"
@@ -144,6 +220,7 @@ const TeacherForm = ({
             defaultValue={data?.name}
             register={register}
             error={errors.name}
+            inputProps={{ placeholder: "Contoh: Budi" }}
           />
           <InputField
             label="Nama belakang"
@@ -151,9 +228,10 @@ const TeacherForm = ({
             defaultValue={data?.surname}
             register={register}
             error={errors.surname}
+            inputProps={{ placeholder: "Contoh: Santoso" }}
           />
           <InputField
-            label="Nomor telepon"
+            label="Nomor telepon (opsional)"
             name="phone"
             defaultValue={data?.phone ?? ""}
             register={register}
@@ -163,41 +241,74 @@ const TeacherForm = ({
               autoComplete: "tel",
             }}
           />
-          <InputField
-            label="Alamat"
-            name="address"
-            defaultValue={data?.address ?? ""}
-            register={register}
-            error={errors.address}
-            inputProps={{ autoComplete: "street-address" }}
-          />
 
           <div className="flex flex-col gap-1.5 w-full">
             <label htmlFor={bloodTypeSelectId} className={fieldLabelClass}>
               Golongan darah
             </label>
-            <select
-              id={bloodTypeSelectId}
-              aria-invalid={Boolean(errors.bloodType?.message) || undefined}
-              className={fieldInputClass}
-              {...register("bloodType")}
-              defaultValue={data?.bloodType ?? ""}
-            >
-              <option value="" disabled>
-                Pilih golongan darah
-              </option>
-              {bloodTypeOptions.map((item) => (
-                <option value={item} key={item}>
-                  {item}
+            <div className="relative">
+              <select
+                id={bloodTypeSelectId}
+                aria-invalid={Boolean(errors.bloodType?.message) || undefined}
+                className={fieldSelectClass}
+                {...register("bloodType")}
+                defaultValue={data?.bloodType ?? ""}
+              >
+                <option value="" disabled>
+                  Pilih golongan darah
                 </option>
-              ))}
-            </select>
-            {errors.bloodType?.message && (
-              <p className={fieldErrorClass}>
-                {errors.bloodType.message.toString()}
-              </p>
-            )}
+                {bloodTypeOptions.map((item) => (
+                  <option value={item} key={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+              <SelectChevron />
+            </div>
+            <ErrorText message={errors.bloodType?.message?.toString()} />
           </div>
+
+          <div className="flex flex-col gap-1.5 w-full">
+            <label htmlFor={sexSelectId} className={fieldLabelClass}>
+              Jenis kelamin
+            </label>
+            <div className="relative">
+              <select
+                id={sexSelectId}
+                aria-invalid={Boolean(errors.sex?.message) || undefined}
+                className={fieldSelectClass}
+                {...register("sex")}
+                defaultValue={data?.sex ?? "MALE"}
+              >
+                <option value="MALE">Laki-laki</option>
+                <option value="FEMALE">Perempuan</option>
+              </select>
+              <SelectChevron />
+            </div>
+            <ErrorText message={errors.sex?.message?.toString()} />
+          </div>
+
+          <AvatarUploadField
+            currentImg={data?.img}
+            onFileChange={(file) => {
+              if (!file) {
+                setImg(data?.img ?? undefined);
+              }
+            }}
+          />
+
+          <InputField
+            label="Alamat lengkap"
+            name="address"
+            defaultValue={data?.address ?? ""}
+            register={register}
+            error={errors.address}
+            className="sm:col-span-2 lg:col-span-3"
+            inputProps={{
+              placeholder: "Nama jalan, kecamatan, kota/kabupaten",
+              autoComplete: "street-address",
+            }}
+          />
 
           {data?.id !== undefined && (
             <InputField
@@ -209,97 +320,36 @@ const TeacherForm = ({
               hidden
             />
           )}
-
-          <div className="flex flex-col gap-1.5 w-full">
-            <label htmlFor={sexSelectId} className={fieldLabelClass}>
-              Jenis kelamin
-            </label>
-            <select
-              id={sexSelectId}
-              aria-invalid={Boolean(errors.sex?.message) || undefined}
-              className={fieldInputClass}
-              {...register("sex")}
-              defaultValue={data?.sex ?? "MALE"}
-            >
-              <option value="MALE">Laki-laki</option>
-              <option value="FEMALE">Perempuan</option>
-            </select>
-            {errors.sex?.message && (
-              <p className={fieldErrorClass}>
-                {errors.sex.message.toString()}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5 w-full">
-            <label htmlFor={subjectsSelectId} className={fieldLabelClass}>
-              Mata pelajaran
-            </label>
-            <select
-              id={subjectsSelectId}
-              multiple
-              aria-invalid={Boolean(errors.subjects?.message) || undefined}
-              className={fieldInputClass}
-              {...register("subjects")}
-              defaultValue={defaultSubjects}
-            >
-              {subjects.map((subject: { id: number; name: string }) => (
-                <option value={String(subject.id)} key={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
-            {errors.subjects?.message && (
-              <p className={fieldErrorClass}>
-                {errors.subjects.message.toString()}
-              </p>
-            )}
-          </div>
-
-          <FormFieldWrapper
-            label="Foto profil (opsional)"
-            helperText={
-              selectedFileName
-                ? `Dipilih: ${selectedFileName}`
-                : img
-                  ? "Foto saat ini tersimpan."
-                  : "Format JPG/PNG"
-            }
-          >
-            <label
-              htmlFor={fileInputId}
-              className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-xs text-gray-600 ring-[1.5px] ring-gray-300 hover:bg-slate-50"
-            >
-              <Image
-                src="/upload.png"
-                alt="Unggah foto"
-                width={24}
-                height={24}
-              />
-              <span className="truncate">
-                {selectedFileName ?? "Unggah foto"}
-              </span>
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              id={fileInputId}
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                setSelectedFileName(file?.name);
-                if (!file) {
-                  setImg(data?.img ?? undefined);
-                }
-              }}
-            />
-          </FormFieldWrapper>
         </div>
-      </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormSection
+        title="Penugasan Akademik"
+        description="Pilih satu atau beberapa mata pelajaran yang diampu oleh guru ini."
+      >
+        <MultiSelectChips
+          label="Mata pelajaran diampu"
+          options={subjectOptions}
+          defaultSelected={defaultSubjects}
+          onChange={(values) =>
+            setValue("subjects", values, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+          error={errors.subjects}
+          searchPlaceholder="Cari mata pelajaran..."
+          emptyText="Belum ada data mata pelajaran."
+        />
+      </FormSection>
+
+      <FormFooter
+        type={type}
+        isPending={isPending}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Guru"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

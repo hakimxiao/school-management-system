@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { idID } from "@clerk/localizations/id-ID";
+import AppToaster from "@/components/AppToaster";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -61,7 +62,10 @@ export default function RootLayout({
   return (
     <ClerkProvider localization={idID}>
       <html lang="id">
-        <body className={inter.className}>{children}</body>
+        <body className={inter.className}>
+          {children}
+          <AppToaster />
+        </body>
       </html>
     </ClerkProvider>
   );

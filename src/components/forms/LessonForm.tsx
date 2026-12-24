@@ -1,14 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
 import {
   dayOptions,
   formatDateTimeLocalInput,
-  submitButtonClass,
+  FormFooter,
+  FormHeader,
+  FormSection,
 } from "./form-utils";
 import { SelectField } from "./SelectAndTextareaFields";
 
@@ -48,15 +50,21 @@ const schema = z
     subjectId: z
       .string()
       .trim()
-      .refine((value) => Number.isInteger(Number(value)) && Number(value) > 0, {
-        message: "ID mata pelajaran harus berupa angka positif.",
-      }),
+      .refine(
+        (value) => Number.isInteger(Number(value)) && Number(value) > 0,
+        {
+          message: "ID mata pelajaran harus berupa angka positif.",
+        },
+      ),
     classId: z
       .string()
       .trim()
-      .refine((value) => Number.isInteger(Number(value)) && Number(value) > 0, {
-        message: "ID kelas harus berupa angka positif.",
-      }),
+      .refine(
+        (value) => Number.isInteger(Number(value)) && Number(value) > 0,
+        {
+          message: "ID kelas harus berupa angka positif.",
+        },
+      ),
     teacherId: z
       .string()
       .trim()
@@ -82,9 +90,11 @@ const getDefaultValues = (data?: LessonFormData): Inputs => ({
 const LessonForm = ({
   type,
   data,
+  setOpen,
 }: {
   type: "create" | "update";
   data?: LessonFormData;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const {
     register,
@@ -119,80 +129,97 @@ const LessonForm = ({
   });
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create"
-          ? "Tambah jadwal pelajaran"
-          : "Ubah data jadwal pelajaran"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={
+          type === "create"
+            ? "Tambah Jadwal Pelajaran"
+            : "Perbarui Jadwal Pelajaran"
+        }
+        subtitle="Susun sesi tatap muka mingguan beserta alokasi mata pelajaran, kelas, dan guru."
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <InputField
-          label="Nama jadwal pelajaran"
-          name="name"
-          register={register}
-          error={errors.name}
-          inputProps={{ placeholder: "Contoh: Matematika - Kelas 1A" }}
-        />
-        <SelectField
-          label="Hari"
-          name="day"
-          register={register}
-          error={errors.day}
-          options={dayOptions}
-        />
-        <InputField
-          label="Waktu mulai"
-          name="startTime"
-          type="datetime-local"
-          register={register}
-          error={errors.startTime}
-        />
-        <InputField
-          label="Waktu selesai"
-          name="endTime"
-          type="datetime-local"
-          register={register}
-          error={errors.endTime}
-        />
-      </div>
+      <FormSection
+        title="Sesi & Waktu Tatap Muka"
+        description="Tentukan nama sesi, hari pelaksanaan, serta jam mulai dan berakhir."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <InputField
+            label="Nama jadwal pelajaran"
+            name="name"
+            register={register}
+            error={errors.name}
+            inputProps={{ placeholder: "Contoh: Matematika - Kelas 1A" }}
+          />
+          <SelectField
+            label="Hari pelaksanaan"
+            name="day"
+            register={register}
+            error={errors.day}
+            options={dayOptions}
+          />
+          <InputField
+            label="Waktu mulai"
+            name="startTime"
+            type="datetime-local"
+            register={register}
+            error={errors.startTime}
+          />
+          <InputField
+            label="Waktu selesai"
+            name="endTime"
+            type="datetime-local"
+            register={register}
+            error={errors.endTime}
+          />
+        </div>
+      </FormSection>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <InputField
-          label="ID Mata Pelajaran"
-          name="subjectId"
-          type="number"
-          register={register}
-          error={errors.subjectId}
-          helperText={
-            data?.subject?.name ? `Saat ini: ${data.subject.name}` : undefined
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-        <InputField
-          label="ID Kelas"
-          name="classId"
-          type="number"
-          register={register}
-          error={errors.classId}
-          helperText={
-            data?.class?.name ? `Saat ini: ${data.class.name}` : undefined
-          }
-          inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-        />
-        <InputField
-          label="ID Guru"
-          name="teacherId"
-          register={register}
-          error={errors.teacherId}
-          helperText={teacherName ? `Saat ini: ${teacherName}` : undefined}
-          inputProps={{ placeholder: "Contoh: teacher1" }}
-        />
-      </div>
+      <FormSection
+        title="Relasi Pengajaran"
+        description="Hubungkan jadwal ini dengan ID mata pelajaran, kelas, dan guru pengajar."
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <InputField
+            label="ID Mata Pelajaran"
+            name="subjectId"
+            type="number"
+            register={register}
+            error={errors.subjectId}
+            helperText={
+              data?.subject?.name ? `Saat ini: ${data.subject.name}` : undefined
+            }
+            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          />
+          <InputField
+            label="ID Kelas"
+            name="classId"
+            type="number"
+            register={register}
+            error={errors.classId}
+            helperText={
+              data?.class?.name ? `Saat ini: ${data.class.name}` : undefined
+            }
+            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          />
+          <InputField
+            label="ID Guru"
+            name="teacherId"
+            register={register}
+            error={errors.teacherId}
+            helperText={teacherName ? `Saat ini: ${teacherName}` : undefined}
+            inputProps={{ placeholder: "Contoh: teacher1" }}
+          />
+        </div>
+      </FormSection>
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormFooter
+        type={type}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Jadwal"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };

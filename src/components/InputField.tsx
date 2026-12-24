@@ -1,7 +1,7 @@
 import React, { useId } from "react";
 import type { FieldError, UseFormRegister } from "react-hook-form";
 import {
-  fieldErrorClass,
+  ErrorText,
   fieldInputClass,
   fieldLabelClass,
 } from "./forms/form-utils";
@@ -66,15 +66,11 @@ const InputField = ({
         id={inputId}
       />
       {helperText && !errorMessage && (
-        <p id={descriptionId} className="text-[11px] text-gray-400">
+        <p id={descriptionId} className="text-[11px] leading-relaxed text-slate-400">
           {helperText}
         </p>
       )}
-      {errorMessage && (
-        <p id={descriptionId} className={fieldErrorClass}>
-          {errorMessage}
-        </p>
-      )}
+      <ErrorText id={descriptionId} message={errorMessage} />
     </div>
   );
 };

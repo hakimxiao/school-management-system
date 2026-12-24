@@ -1,11 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo } from "react";
+import {
+  useEffect,
+  useMemo,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
-import { submitButtonClass } from "./form-utils";
+import { FormFooter, FormHeader, FormSection } from "./form-utils";
 
 type ParentFormData = {
   id?: string;
@@ -28,15 +33,18 @@ const createSchema = (isCreate: boolean) =>
     email: z
       .string()
       .trim()
-      .refine(
-        (value) => value === "" || z.string().email().safeParse(value).success,
-        { message: "Format email tidak valid." },
-      ),
+      .refine((value) => value === "" || z.email().safeParse(value).success, {
+        message: "Format email tidak valid.",
+      }),
     password: z
       .string()
-      .refine((value) => (isCreate ? value.length >= 8 : value === "" || value.length >= 8), {
-        message: "Kata sandi minimal 8 karakter.",
-      }),
+      .refine(
+        (value) =>
+          isCreate ? value.length >= 8 : value === "" || value.length >= 8,
+        {
+          message: "Kata sandi minimal 8 karakter.",
+        },
+      ),
     name: z.string().trim().min(1, { message: "Nama depan wajib diisi." }),
     surname: z
       .string()
@@ -64,9 +72,11 @@ const getDefaultValues = (data?: ParentFormData): Inputs => ({
 const ParentForm = ({
   type,
   data,
+  setOpen,
 }: {
   type: "create" | "update";
   data?: ParentFormData;
+  setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const schema = useMemo(() => createSchema(type === "create"), [type]);
 
@@ -93,22 +103,32 @@ const ParentForm = ({
   });
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={onSubmit}>
-      <h1 className="pr-8 text-xl font-semibold">
-        {type === "create" ? "Tambah orang tua" : "Ubah data orang tua"}
-      </h1>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+      <FormHeader
+        type={type}
+        title={
+          type === "create" ? "Tambah Orang Tua / Wali" : "Perbarui Data Wali"
+        }
+        subtitle="Kelola akun akses portal wali murid beserta kontak aktif orang tua siswa."
+      />
 
-      <div className="flex flex-col gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-          Informasi akun
-        </span>
+      <FormSection
+        title="Kredensial Akun Wali"
+        description="Akun ini dipakai orang tua untuk memantau kehadiran dan nilai anak."
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InputField
             label="Nama pengguna"
             name="username"
             register={register}
             error={errors.username}
-            inputProps={{ placeholder: "Contoh: wali1" }}
+            inputProps={{
+              placeholder: "Contoh: wali_01",
+              autoComplete: "username",
+              autoCorrect: "off",
+              autoCapitalize: "none",
+              spellCheck: false,
+            }}
           />
           <InputField
             label="Email (opsional)"
@@ -116,30 +136,35 @@ const ParentForm = ({
             type="email"
             register={register}
             error={errors.email}
-            inputProps={{ placeholder: "wali@example.com" }}
+            inputProps={{
+              placeholder: "wali@example.com",
+              autoComplete: "email",
+              autoCorrect: "off",
+              autoCapitalize: "none",
+              spellCheck: false,
+            }}
           />
           <InputField
-            label={
-              type === "create" ? "Kata sandi" : "Kata sandi baru (opsional)"
-            }
+            label={type === "create" ? "Kata sandi" : "Kata sandi baru"}
             name="password"
             type="password"
             register={register}
             error={errors.password}
             inputProps={{
+              autoComplete: "new-password",
               placeholder:
                 type === "create"
                   ? "Minimal 8 karakter"
-                  : "Kosongkan jika tidak diubah",
+                  : "Kosongkan bila tetap",
             }}
           />
         </div>
-      </div>
+      </FormSection>
 
-      <div className="flex flex-col gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-          Informasi pribadi
-        </span>
+      <FormSection
+        title="Identitas & Kontak Wali"
+        description="Pastikan nomor telepon aktif dan mudah dihubungi oleh pihak sekolah."
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <InputField
             label="Nama depan"
@@ -158,27 +183,40 @@ const ParentForm = ({
             name="phone"
             register={register}
             error={errors.phone}
-            inputProps={{ placeholder: "0812-xxxx-xxxx" }}
+            inputProps={{
+              placeholder: "0812-xxxx-xxxx",
+              autoComplete: "tel",
+            }}
           />
           <InputField
-            label="Alamat (opsional)"
+            label="Alamat lengkap (opsional)"
             name="address"
             register={register}
             error={errors.address}
             className="sm:col-span-2 lg:col-span-3"
+            inputProps={{
+              placeholder: "Nama jalan, kecamatan, kota/kabupaten",
+              autoComplete: "street-address",
+            }}
           />
         </div>
-      </div>
+      </FormSection>
 
       {studentNames && (
-        <div className="rounded-md bg-sky-50 px-3 py-2 text-xs text-sky-800">
-          Siswa terkait: <span className="font-medium">{studentNames}</span>
+        <div className="flex items-center gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/70 px-4 py-3 text-xs text-sky-900">
+          <span className="size-2 shrink-0 rounded-full bg-sky-500" />
+          <span>
+            Siswa terkait: <strong className="font-semibold">{studentNames}</strong>
+          </span>
         </div>
       )}
 
-      <button type="submit" className={submitButtonClass}>
-        {type === "create" ? "Tambah" : "Simpan perubahan"}
-      </button>
+      <FormFooter
+        type={type}
+        onCancel={setOpen ? () => setOpen(false) : undefined}
+        createLabel="Tambah Orang Tua"
+        updateLabel="Simpan Perubahan"
+      />
     </form>
   );
 };
