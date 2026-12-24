@@ -7,7 +7,7 @@ Widyaloka adalah aplikasi web manajemen sekolah berbahasa Indonesia yang membant
 - **Framework:** Next.js (App Router), React, TypeScript
 - **Styling:** Tailwind CSS
 - **Autentikasi:** Clerk (`@clerk/nextjs`)
-- **Database & ORM:** PostgreSQL dengan Prisma ORM 8 (`@prisma/orm-postgres`)
+- **Database & ORM:** PostgreSQL dengan Prisma ORM 6 (`@prisma/client`, skema di `prisma/schema.prisma`)
 
 ## Persiapan Awal
 
@@ -24,11 +24,13 @@ Widyaloka adalah aplikasi web manajemen sekolah berbahasa Indonesia yang membant
    npm install
    ```
 
-4. Isi data awal database (opsional untuk pengembangan):
+4. Isi data contoh database (opsional, hanya untuk database pengembangan):
 
    ```bash
    npm run db:seed
    ```
+
+   **Perhatian:** perintah ini mengosongkan seluruh tabel aplikasi sebelum membuat ulang data contoh. Jangan jalankan terhadap database yang berisi data yang ingin dipertahankan.
 
 5. Jalankan server pengembangan:
 
@@ -42,6 +44,6 @@ Widyaloka adalah aplikasi web manajemen sekolah berbahasa Indonesia yang membant
 - `npm run build` — Membangun aplikasi untuk produksi
 - `npm run start` — Menjalankan hasil build produksi
 - `npm run lint` — Menjalankan pemeriksaan ESLint
-- `npm run contract:emit` — Menghasilkan ulang kontrak Prisma (`prisma/contract.json` & `prisma/contract.d.ts`)
+- `npm run db:push` — Menerapkan perubahan `schema.prisma` ke database
 - `npm run db:studio` — Membuka Prisma Studio
-- `npm run db:seed` — Mengisi ulang data contoh ke database
+- `npm run db:seed` — Menghapus seluruh data aplikasi lalu membuat ulang data contoh; gunakan hanya pada database pengembangan

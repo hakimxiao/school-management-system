@@ -1,11 +1,9 @@
+import { ListPageHeader } from "@/components/ListPageHeader";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
-import TableSearch from "@/components/TableSearch";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import Image from "next/image";
-import { db } from "../../../../../prisma/db";
-import type { ResultType } from "@prisma/orm-postgres/components/runtime";
-import { and, or } from "@prisma/orm-postgres/orm-client";
+import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 
 const COLUMNS = [
@@ -39,44 +37,74 @@ const COLUMNS = [
   },
 ];
 
-const getResultsQuery = () =>
-  db.orm.public.Result.include("student")
-    .include("exam", (exam) =>
-      exam.include("lesson", (lesson) =>
-        lesson.include("class").include("teacher"),
-      ),
-    )
-    .include("assignment", (assignment) =>
-      assignment.include("lesson", (lesson) =>
-        lesson.include("class").include("teacher"),
-      ),
-    );
-
-type ResultListItem = ResultType<ReturnType<typeof getResultsQuery>>;
+type ResultListItem = Prisma.ResultGetPayload<{ include: { student: true; exam: { include: { lesson: { include: { class: true; teacher: true } } } }; assignment: { include: { lesson: { include: { class: true; teacher: true } } } } } }>;
 
 const renderRow = (item: ResultListItem) => {
   const assessment = item.exam ?? item.assignment;
+  const isExam = Boolean(item.exam);
   const lesson = assessment?.lesson;
   const teacher = lesson?.teacher;
   const assessmentDate = item.exam?.startTime ?? item.assignment?.startDate;
 
+  const scoreBadgeClass =
+    item.score >= 80
+      ? "bg-emerald-50 text-emerald-700 ring-emerald-200/70"
+      : item.score >= 65
+        ? "bg-sky-50 text-sky-700 ring-sky-200/70"
+        : "bg-rose-50 text-rose-700 ring-rose-200/70";
+
   return (
     <tr
       key={item.id}
-      className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
+      className="group transition-colors duration-150 hover:bg-indigo-50/40"
     >
-      <td className="flex items-center gap-4 p-4">
-        {assessment?.title ?? "—"}
+      <td className="px-4 py-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-900">
+            {assessment?.title ?? "—"}
+          </span>
+          {assessment && (
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${
+                isExam
+                  ? "bg-indigo-50 text-indigo-700 ring-indigo-200/60"
+                  : "bg-amber-50 text-amber-700 ring-amber-200/60"
+              }`}
+            >
+              {isExam ? "Ujian" : "Tugas"}
+            </span>
+          )}
+        </div>
       </td>
-      <td>{item.student.name + " " + item.student.surname}</td>
-      <td className="hidden md:table-cell">{item.score}</td>
-      <td className="hidden md:table-cell">
+      <td className="px-4 py-3.5 font-medium text-slate-800">
+        {item.student.name} {item.student.surname}
+      </td>
+      <td className="hidden px-4 py-3.5 md:table-cell">
+        <span
+          className={`inline-flex min-w-11 items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${scoreBadgeClass}`}
+        >
+          {item.score}
+        </span>
+      </td>
+      <td className="hidden px-4 py-3.5 text-sm text-slate-600 md:table-cell">
         {teacher ? `${teacher.name} ${teacher.surname}` : "—"}
       </td>
-      <td className="hidden md:table-cell">{lesson?.class.name ?? "—"}</td>
-      <td className="hidden md:table-cell">
+      <td className="hidden px-4 py-3.5 md:table-cell">
+        {lesson?.class.name ? (
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+            Kelas {lesson.class.name}
+          </span>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-slate-600 md:table-cell">
         {assessmentDate
-          ? new Intl.DateTimeFormat("id-ID").format(assessmentDate)
+          ? new Intl.DateTimeFormat("id-ID", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            }).format(assessmentDate)
           : "—"}
       </td>
     </tr>
@@ -111,121 +139,63 @@ const ResultsListPage = async ({
     }
   }
 
-  const [data, count] = await db.transaction(async (tx) => {
-    const results = tx.orm.public.Result;
-    const hasRoleFilter = role !== "admin";
-    const hasFilters =
-      studentId !== undefined || search !== undefined || hasRoleFilter;
+  // Susun filter dari parameter URL (search, classId, dll.)
+  const filters: Prisma.ResultWhereInput[] = [];
 
-    const resultsQuery = hasFilters
-      ? results.where((result) => {
-          const filters = [];
+  if (studentId !== undefined) {
+    filters.push({ studentId });
+  }
+  if (search !== undefined) {
+    const like = { contains: search, mode: "insensitive" as const };
+    filters.push({
+      OR: [
+        { exam: { title: like } },
+        { assignment: { title: like } },
+        { student: { OR: [{ name: like }, { surname: like }] } },
+      ],
+    });
+  }
 
-          if (studentId !== undefined) {
-            filters.push(result.studentId.eq(studentId));
-          }
+  if (role === "teacher") {
+    filters.push({
+      OR: [
+        { exam: { lesson: { teacherId: currentUserId! } } },
+        { assignment: { lesson: { teacherId: currentUserId! } } },
+      ],
+    });
+  } else if (role === "student") {
+    filters.push({ studentId: currentUserId! });
+  } else if (role === "parent") {
+    filters.push({ student: { parentId: currentUserId! } });
+  }
 
-          if (search !== undefined) {
-            filters.push(
-              or(
-                result.exam.some((exam) => exam.title.ilike(`%${search}%`)),
-                result.assignment.some((assignment) =>
-                  assignment.title.ilike(`%${search}%`),
-                ),
-                result.student.some((student) =>
-                  or(
-                    student.name.ilike(`%${search}%`),
-                    student.surname.ilike(`%${search}%`),
-                  ),
-                ),
-              ),
-            );
-          }
+  const where: Prisma.ResultWhereInput = filters.length > 0 ? { AND: filters } : {};
 
-          switch (role) {
-            case "admin":
-              break;
-            case "teacher":
-              filters.push(
-                or(
-                  result.exam.some((exam) =>
-                    exam.lesson.some((lesson) =>
-                      lesson.teacherId.eq(currentUserId!),
-                    ),
-                  ),
-                  result.assignment.some((assignment) =>
-                    assignment.lesson.some((lesson) =>
-                      lesson.teacherId.eq(currentUserId!),
-                    ),
-                  ),
-                ),
-              );
-              break;
-            case "student":
-              filters.push(result.studentId.eq(currentUserId!));
-              break;
-            case "parent":
-              filters.push(
-                result.student.some((student) =>
-                  student.parentId.eq(currentUserId!),
-                ),
-              );
-              break;
-          }
-
-          if (filters.length === 1) {
-            return filters[0];
-          }
-
-          return and(...filters);
-        })
-      : results;
-
-    const data = await resultsQuery
-      .include("student")
-      .include("exam", (exam) =>
-        exam.include("lesson", (lesson) =>
-          lesson.include("class").include("teacher"),
-        ),
-      )
-      .include("assignment", (assignment) =>
-        assignment.include("lesson", (lesson) =>
-          lesson.include("class").include("teacher"),
-        ),
-      )
-      .orderBy((result) => result.id.asc())
-      .limit(ITEM_PER_PAGE)
-      .offset(ITEM_PER_PAGE * (currentPage - 1))
-      .all();
-
-    const countResults = await resultsQuery.aggregate((aggregate) => ({
-      totalResults: aggregate.count(),
-    }));
-
-    return [data, countResults.totalResults] as const;
-  });
+  const [data, count] = await prisma.$transaction([
+    prisma.result.findMany({
+      where,
+      include: {
+        student: true,
+        exam: { include: { lesson: { include: { class: true, teacher: true } } } },
+        assignment: {
+          include: { lesson: { include: { class: true, teacher: true } } },
+        },
+      },
+      orderBy: { id: "asc" },
+      take: ITEM_PER_PAGE,
+      skip: ITEM_PER_PAGE * (currentPage - 1),
+    }),
+    prisma.result.count({ where }),
+  ]);
 
   return (
-    <div className="bg-white p-4 rounded-md flex-1 m-4 mt-0">
-      <div className="flex items-center justify-between">
-        <h1 className="hidden md:block text-lg font-semibold">Daftar nilai</h1>
-        <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-          <TableSearch />
-          <div className="flex items-center gap-4 self-end">
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image
-                src="/filter.png"
-                alt="Saring data"
-                width={14}
-                height={14}
-              />
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
-            </button>
-          </div>
-        </div>
-      </div>
+    <div className="m-4 mt-2 flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:m-6 sm:mt-4 sm:p-6">
+      <ListPageHeader
+        title="Rekapitulasi Nilai"
+        subtitle="Hasil penilaian ujian dan tugas akademik peserta didik"
+        count={count}
+        countLabel="nilai"
+      />
 
       <Table columns={COLUMNS} renderRow={renderRow} data={data} />
       <Pagination page={currentPage} count={count} />

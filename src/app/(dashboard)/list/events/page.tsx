@@ -1,12 +1,10 @@
 import FormModal from "@/components/FormModal";
+import { ListPageHeader } from "@/components/ListPageHeader";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
-import TableSearch from "@/components/TableSearch";
-import Image from "next/image";
-import type { ResultType } from "@prisma/orm-postgres/components/runtime";
-import { db } from "../../../../../prisma/db";
+import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { and, or } from "@prisma/orm-postgres/orm-client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { UserRole } from "@/lib/route-access";
 
@@ -44,42 +42,67 @@ const getColumns = (role: UserRole) => [
     : []),
 ];
 
-const getEventsQuery = () => db.orm.public.Event.include("class");
-
-type LisetEventsItem = ResultType<ReturnType<typeof getEventsQuery>>;
+type LisetEventsItem = Prisma.EventGetPayload<{ include: { class: true } }>;
 
 const renderRow = (item: LisetEventsItem, role: UserRole) => (
   <tr
     key={item.id}
-    className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
+    className="group transition-colors duration-150 hover:bg-indigo-50/40"
   >
-    <td className="flex items-center gap-4 p-4">{item.title}</td>
-    <td>{item.class?.name || "-"}</td>
-    <td className="hidden md:table-cell">
-      {new Intl.DateTimeFormat("id-ID").format(item.startTime)}
-    </td>
-    <td className="hidden md:table-cell">
-      {item.startTime.toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}
-    </td>
-    <td className="hidden md:table-cell">
-      {item.endTime.toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}
-    </td>
-    <td>
-      <div className="flex items-center gap-2">
-        {role === "admin" && (
-          <>
-            <FormModal table="event" type="update" data={item} />
-            <FormModal table="event" type="delete" id={item.id} />
-          </>
+    <td className="max-w-[280px] px-4 py-3.5">
+      <div className="flex flex-col gap-0.5">
+        <span className="font-semibold text-slate-900">{item.title}</span>
+        {item.description && (
+          <span className="truncate text-xs text-slate-500">
+            {item.description}
+          </span>
         )}
       </div>
     </td>
+    <td className="px-4 py-3.5">
+      {item.class?.name ? (
+        <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 ring-1 ring-sky-200/60">
+          Kelas {item.class.name}
+        </span>
+      ) : (
+        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+          Semua Kelas
+        </span>
+      )}
+    </td>
+    <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs font-medium text-slate-700 md:table-cell">
+      {new Intl.DateTimeFormat("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      }).format(item.startTime)}
+    </td>
+    <td className="hidden whitespace-nowrap px-4 py-3.5 md:table-cell">
+      <span className="inline-flex items-center rounded-lg bg-indigo-50/80 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+        {item.startTime.toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })}
+      </span>
+    </td>
+    <td className="hidden whitespace-nowrap px-4 py-3.5 md:table-cell">
+      <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+        {item.endTime.toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })}
+      </span>
+    </td>
+    {role === "admin" && (
+      <td className="px-4 py-3.5">
+        <div className="flex items-center gap-2">
+          <FormModal table="event" type="update" data={item} />
+          <FormModal table="event" type="delete" id={item.id} />
+        </div>
+      </td>
+    )}
   </tr>
 );
 
@@ -106,96 +129,58 @@ const EventsListPage = async ({
     }
   }
 
-  const [data, count] = await db.transaction(async (tx) => {
-    const events = tx.orm.public.Event;
-    const hasRoleFilter = role !== "admin";
-    const hasFilters = search !== undefined || hasRoleFilter;
+  // Susun filter dari parameter URL (search, classId, dll.)
+  const filters: Prisma.EventWhereInput[] = [];
 
-    const eventsQuery = hasFilters
-      ? events.where((event) => {
-          const filters = [];
+  if (search !== undefined) {
+    filters.push({ title: { contains: search, mode: "insensitive" } });
+  }
 
-          if (search !== undefined) {
-            filters.push(event.title.like(`%${search}%`));
-          }
+  // Non-admin hanya melihat agenda umum (tanpa kelas) atau agenda kelas terkait
+  if (role !== "admin") {
+    const classCondition: Prisma.ClassWhereInput =
+      role === "teacher"
+        ? { lessons: { some: { teacherId: currentUserId! } } }
+        : role === "student"
+          ? { students: { some: { id: currentUserId! } } }
+          : { students: { some: { parentId: currentUserId! } } };
 
-          if (role !== "admin") {
-            const roleCondition =
-              role === "teacher"
-                ? event.class.some((classRow) =>
-                    classRow.lessons.some((lesson) =>
-                      lesson.teacherId.eq(currentUserId!),
-                    ),
-                  )
-                : role === "student"
-                  ? event.class.some((classRow) =>
-                      classRow.students.some((student) =>
-                        student.id.eq(currentUserId!),
-                      ),
-                    )
-                  : event.class.some((classRow) =>
-                      classRow.students.some((student) =>
-                        student.parentId.eq(currentUserId!),
-                      ),
-                    );
+    filters.push({ OR: [{ classId: null }, { class: classCondition }] });
+  }
 
-            filters.push(or(event.classId.eq(null), roleCondition));
-          }
+  const where: Prisma.EventWhereInput = filters.length > 0 ? { AND: filters } : {};
 
-          if (filters.length === 1) {
-            return filters[0];
-          }
-
-          return and(...filters);
-        })
-      : events;
-
-    const data = await eventsQuery
-      .include("class")
-      .orderBy((event) => event.id.asc())
-      .limit(ITEM_PER_PAGE)
-      .offset(ITEM_PER_PAGE * (currentPage - 1))
-      .all();
-
-    const countEvents = await eventsQuery.aggregate((agregate) => ({
-      countEvents: agregate.count(),
-    }));
-
-    return [data, countEvents.countEvents] as const;
-  });
+  const [data, count] = await prisma.$transaction([
+    prisma.event.findMany({
+      where,
+      include: { class: true },
+      orderBy: { id: "asc" },
+      take: ITEM_PER_PAGE,
+      skip: ITEM_PER_PAGE * (currentPage - 1),
+    }),
+    prisma.event.count({ where }),
+  ]);
 
   return (
-    <div className="bg-white p-4 rounded-md flex-1 m-4 mt-0">
-      {/* TOP */}
-      <div className="flex items-center justify-between">
-        <h1 className="hidden md:block text-lg font-semibold">Daftar agenda</h1>
-        <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-          <TableSearch />
-          <div className="flex items-center gap-4 self-end">
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image
-                src="/filter.png"
-                alt="Saring data"
-                width={14}
-                height={14}
-              />
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
-            </button>
-            {role === "admin" && <FormModal table="event" type="create" />}
-          </div>
-        </div>
-      </div>
+    <div className="m-4 mt-2 flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:m-6 sm:mt-4 sm:p-6">
+      <ListPageHeader
+        title="Agenda Kegiatan"
+        subtitle="Kalender acara, kegiatan ekstrakurikuler, dan pertemuan warga sekolah"
+        count={count}
+        countLabel="agenda"
+        createAction={
+          role === "admin" ? (
+            <FormModal table="event" type="create" />
+          ) : undefined
+        }
+      />
 
-      {/* LIST */}
       <Table
         columns={columns}
         renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 
-      {/* PAGINATION*/}
       <Pagination page={currentPage} count={count} />
     </div>
   );

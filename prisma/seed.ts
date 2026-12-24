@@ -1,16 +1,19 @@
-import "dotenv/config";
-import postgres from "@prisma/orm-postgres/runtime";
-import { contractFromJson } from "@prisma/orm-postgres/static";
-import type { Contract } from "./contract.d";
-import contractJson from "./contract.json" with { type: "json" };
+import { Day, PrismaClient, UserSex } from "@prisma/client";
 
-const contract = contractFromJson<Contract>(contractJson);
-const db = postgres({ contract, url: process.env["DATABASE_URL"] });
+const prisma = new PrismaClient();
 
-// ENUM DAY
-const days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"] as const;
+// ============================================================================
+// DATA CONTOH (SEED) — WIDYALOKA SCHOOL MANAGEMENT
+// ============================================================================
 
-// SUBJECT
+const days: Day[] = [
+  Day.MONDAY,
+  Day.TUESDAY,
+  Day.WEDNESDAY,
+  Day.THURSDAY,
+  Day.FRIDAY,
+];
+
 const subjects = [
   "Matematika",
   "Ilmu Pengetahuan Alam",
@@ -24,7 +27,6 @@ const subjects = [
   "Seni Budaya",
 ] as const;
 
-// TEACHER DATA
 const teacherData = [
   { name: "Siti", surname: "Rahmawati" },
   { name: "Ahmad", surname: "Fauzan" },
@@ -43,7 +45,6 @@ const teacherData = [
   { name: "Nita", surname: "Puspitasari" },
 ];
 
-// PARENT DATA
 const parentData = [
   { name: "Nurhayati", surname: "Sari" },
   { name: "Mulyadi", surname: "Santoso" },
@@ -72,7 +73,6 @@ const parentData = [
   { name: "Yuliana", surname: "Lestari" },
 ];
 
-// STUDENT DATA
 const studentData = [
   { name: "Aulia", surname: "Safitri" },
   { name: "Rizky", surname: "Ramadhan" },
@@ -126,7 +126,6 @@ const studentData = [
   { name: "Daffa", surname: "Alamsyah" },
 ];
 
-// ALAMAT
 const addresses = [
   "Kecamatan Ilir Timur I, Kota Palembang, Sumatera Selatan",
   "Kecamatan Ilir Timur II, Kota Palembang, Sumatera Selatan",
@@ -148,10 +147,8 @@ const addresses = [
   "Kecamatan Jakabaring, Kota Palembang, Sumatera Selatan",
 ];
 
-// GOLONGAN DARAH
 const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "O+", "O-"] as const;
 
-// EVENT DATA
 const eventData = [
   {
     title: "Upacara Peringatan Hari Pendidikan Nasional",
@@ -180,7 +177,6 @@ const eventData = [
   },
 ];
 
-// ANNOUNCEMENT DATA
 const announcementData = [
   {
     title: "Informasi Jadwal Penilaian Harian",
@@ -209,7 +205,10 @@ const announcementData = [
   },
 ];
 
-// HELPER TANGGAL
+// ============================================================================
+// HELPER TANGGAL & WAKTU
+// ============================================================================
+
 const createDateWithOffset = (
   dayOffset: number,
   hours: number,
@@ -237,99 +236,95 @@ const lessonTimeSlots = [
   { startHour: 13, startMinute: 30, endHour: 15, endMinute: 0 },
 ] as const;
 
+// ============================================================================
+// PROSES SEEDING UTAMA
+// ============================================================================
+
 async function main() {
-  await db.execute(
-    db.raw
-      .sql`TRUNCATE TABLE "Result", "Attendance", "Exam", "Assignment", "Lesson", "Event", "Announcement", "TeacherSubject", "Student", "Parent", "Class", "Teacher", "Subject", "Grade", "Admin" RESTART IDENTITY CASCADE`
-      .affectedCount()
-      .build(),
+  console.log("Memulai proses reset dan pengisian data awal (seeding)...");
+
+  // Bersihkan tabel dan mulai ulang urutan ID serial dari 1
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE TABLE "Result", "Attendance", "Exam", "Assignment", "Lesson", "Event", "Announcement", "_SubjectToTeacher", "Student", "Parent", "Class", "Teacher", "Subject", "Grade", "Admin" RESTART IDENTITY CASCADE`,
   );
 
-  // ADMIN
-  await db.orm.public.Admin.create({
-    id: "admin1",
-    username: "admin1",
+  // 1. ADMIN
+  await prisma.admin.createMany({
+    data: [
+      { id: "admin1", username: "admin1" },
+      { id: "admin2", username: "admin2" },
+    ],
   });
 
-  await db.orm.public.Admin.create({
-    id: "admin2",
-    username: "admin2",
-  });
-
-  // GRADE
+  // 2. GRADE (Tingkat 1 s/d 6)
   for (let i = 1; i <= 6; i++) {
-    await db.orm.public.Grade.create({
-      level: i,
+    await prisma.grade.create({
+      data: { level: i },
     });
   }
 
-  // SUBJECT
+  // 3. SUBJECT (10 Mata Pelajaran)
   for (const name of subjects) {
-    await db.orm.public.Subject.create({
-      name,
+    await prisma.subject.create({
+      data: { name },
     });
   }
 
-  // TEACHER
+  // 4. TEACHER (15 Guru + 1 Akun Guru Pengujian Clerk)
   for (let i = 1; i <= 15; i++) {
     const teacher = teacherData[i - 1]!;
 
-    await db.orm.public.Teacher.create({
-      id: `teacher${i}`,
-      username: `guru${i}`,
-      name: teacher.name,
-      surname: teacher.surname,
-      email: `guru${i}@example.com`,
-      phone: `0812-0001-${String(i).padStart(4, "0")}`,
-      address: addresses[(i - 1) % addresses.length]!,
-      bloodType: bloodTypes[(i - 1) % bloodTypes.length]!,
-      sex: i % 2 === 0 ? "MALE" : "FEMALE",
-    });
-
-    // RELASI TEACHER - SUBJECT
-    await db.orm.public.TeacherSubject.create({
-      teacherId: `teacher${i}`,
-      subjectId: (i % 10) + 1,
+    await prisma.teacher.create({
+      data: {
+        id: `teacher${i}`,
+        username: `guru${i}`,
+        name: teacher.name,
+        surname: teacher.surname,
+        email: `guru${i}@example.com`,
+        phone: `0812-0001-${String(i).padStart(4, "0")}`,
+        address: addresses[(i - 1) % addresses.length]!,
+        bloodType: bloodTypes[(i - 1) % bloodTypes.length]!,
+        sex: i % 2 === 0 ? UserSex.MALE : UserSex.FEMALE,
+        birthday: new Date(1984 + (i % 12), (i - 1) % 12, (i % 25) + 1),
+        subjects: {
+          connect: [{ id: (i % 10) + 1 }],
+        },
+      },
     });
   }
 
-  // TEACHER CLERK UNTUK PENGUJIAN
   const clerkTeacherId = "user_3NYhdIlpqYAKpvyLHwaHOCmnDTr";
-
-  await db.orm.public.Teacher.create({
-    id: clerkTeacherId,
-    username: "guru_clerk",
-    name: "Budi",
-    surname: "Pratama",
-    email: "guru.clerk@example.com",
-    phone: "0812-0001-9999",
-    address: addresses[0]!,
-    bloodType: "O+",
-    sex: "MALE",
+  await prisma.teacher.create({
+    data: {
+      id: clerkTeacherId,
+      username: "guru_clerk",
+      name: "Budi",
+      surname: "Pratama",
+      email: "guru.clerk@example.com",
+      phone: "0812-0001-9999",
+      address: addresses[0]!,
+      bloodType: "O+",
+      sex: UserSex.MALE,
+      birthday: new Date(1990, 4, 15),
+      subjects: {
+        connect: [{ id: 1 }, { id: 2 }],
+      },
+    },
   });
 
-  await db.orm.public.TeacherSubject.create({
-    teacherId: clerkTeacherId,
-    subjectId: 1,
-  });
-
-  await db.orm.public.TeacherSubject.create({
-    teacherId: clerkTeacherId,
-    subjectId: 2,
-  });
-
-  // CLASS
-  // supervisorId wajib diisi sesuai kontrak Prisma.
+  // 5. CLASS (Kelas 1A s/d 6A)
   for (let i = 1; i <= 6; i++) {
-    await db.orm.public.Class.create({
-      name: `${i}A`,
-      gradeId: i,
-      capacity: Math.floor(Math.random() * (20 - 15 + 1)) + 15,
-      supervisorId: `teacher${i}`,
+    await prisma.class.create({
+      data: {
+        name: `${i}A`,
+        gradeId: i,
+        capacity: Math.floor(Math.random() * (20 - 15 + 1)) + 15,
+        supervisorId: `teacher${i}`,
+      },
     });
   }
 
-  // LESSON
+  // 6. LESSON (30 Sesi Jadwal Pelajaran)
   for (let i = 1; i <= 30; i++) {
     const slot = lessonTimeSlots[(i - 1) % lessonTimeSlots.length]!;
     const startTime = createDateWithOffset(0, slot.startHour, slot.startMinute);
@@ -339,53 +334,60 @@ async function main() {
     const subjectId = (i % 10) + 1;
     const classId = (i % 6) + 1;
 
-    await db.orm.public.Lesson.create({
-      name: `${subjects[subjectId - 1]} - Kelas ${classId}A`,
-      day,
-      startTime,
-      endTime,
-      subjectId,
-      classId,
-      teacherId: i <= 6 ? clerkTeacherId : `teacher${(i % 15) + 1}`,
+    await prisma.lesson.create({
+      data: {
+        name: `${subjects[subjectId - 1]} - Kelas ${classId}A`,
+        day,
+        startTime,
+        endTime,
+        subjectId,
+        classId,
+        teacherId: i <= 6 ? clerkTeacherId : `teacher${(i % 15) + 1}`,
+      },
     });
   }
 
-  // PARENT
+  // 7. PARENT (25 Orang Tua / Wali)
   for (let i = 1; i <= 25; i++) {
     const parent = parentData[i - 1]!;
 
-    await db.orm.public.Parent.create({
-      id: `parentId${i}`,
-      username: `wali${i}`,
-      name: parent.name,
-      surname: parent.surname,
-      email: `wali${i}@example.com`,
-      phone: `0812-0002-${String(i).padStart(4, "0")}`,
-      address: addresses[(i - 1) % addresses.length]!,
+    await prisma.parent.create({
+      data: {
+        id: `parentId${i}`,
+        username: `wali${i}`,
+        name: parent.name,
+        surname: parent.surname,
+        email: `wali${i}@example.com`,
+        phone: `0812-0002-${String(i).padStart(4, "0")}`,
+        address: addresses[(i - 1) % addresses.length]!,
+      },
     });
   }
 
-  // STUDENT
+  // 8. STUDENT (50 Siswa)
   for (let i = 1; i <= 50; i++) {
     const student = studentData[i - 1]!;
 
-    await db.orm.public.Student.create({
-      id: `student${i}`,
-      username: `siswa${i}`,
-      name: student.name,
-      surname: student.surname,
-      email: `siswa${i}@example.com`,
-      phone: `0812-0003-${String(i).padStart(4, "0")}`,
-      address: addresses[(i - 1) % addresses.length]!,
-      bloodType: bloodTypes[(i - 1) % bloodTypes.length]!,
-      sex: i % 2 === 0 ? "MALE" : "FEMALE",
-      parentId: `parentId${Math.ceil(i / 2) % 25 || 25}`,
-      gradeId: (i % 6) + 1,
-      classId: (i % 6) + 1,
+    await prisma.student.create({
+      data: {
+        id: `student${i}`,
+        username: `siswa${i}`,
+        name: student.name,
+        surname: student.surname,
+        email: `siswa${i}@example.com`,
+        phone: `0812-0003-${String(i).padStart(4, "0")}`,
+        address: addresses[(i - 1) % addresses.length]!,
+        bloodType: bloodTypes[(i - 1) % bloodTypes.length]!,
+        sex: i % 2 === 0 ? UserSex.MALE : UserSex.FEMALE,
+        birthday: new Date(2011 + (i % 4), (i - 1) % 12, (i % 27) + 1),
+        parentId: `parentId${Math.ceil(i / 2) % 25 || 25}`,
+        gradeId: (i % 6) + 1,
+        classId: (i % 6) + 1,
+      },
     });
   }
 
-  // EXAM (rentang hingga ~4 minggu ke depan)
+  // 9. EXAM (10 Jadwal Ujian)
   for (let i = 1; i <= 10; i++) {
     const dayOffset = (i - 1) * 3;
     const startTime = createDateWithOffset(dayOffset, 8 + (i % 2) * 2, 0);
@@ -394,15 +396,17 @@ async function main() {
     const lessonId = (i % 30) + 1;
     const subjectId = (lessonId % 10) + 1;
 
-    await db.orm.public.Exam.create({
-      title: `Penilaian Harian ${subjects[subjectId - 1]}`,
-      startTime,
-      endTime,
-      lessonId,
+    await prisma.exam.create({
+      data: {
+        title: `Penilaian Harian ${subjects[subjectId - 1]}`,
+        startTime,
+        endTime,
+        lessonId,
+      },
     });
   }
 
-  // ASSIGNMENT (rentang hingga >4 minggu ke depan)
+  // 10. ASSIGNMENT (10 Tugas Pembelajaran)
   for (let i = 1; i <= 10; i++) {
     const startDate = createDateWithOffset((i - 1) * 2, 8, 0);
     const dueDate = createDateWithOffset((i - 1) * 3 + 3, 15, 0);
@@ -410,26 +414,29 @@ async function main() {
     const lessonId = (i % 30) + 1;
     const subjectId = (lessonId % 10) + 1;
 
-    await db.orm.public.Assignment.create({
-      title: `Tugas ${subjects[subjectId - 1]} - Latihan ${i}`,
-      startDate,
-      dueDate,
-      lessonId,
+    await prisma.assignment.create({
+      data: {
+        title: `Tugas ${subjects[subjectId - 1]} - Latihan ${i}`,
+        startDate,
+        dueDate,
+        lessonId,
+      },
     });
   }
 
-  // RESULT
+  // 11. RESULT (10 Nilai Siswa)
   const scores = [88, 92, 79, 85, 90, 87, 94, 81, 89, 76];
-
   for (let i = 1; i <= 10; i++) {
-    await db.orm.public.Result.create({
-      score: scores[i - 1]!,
-      studentId: `student${i}`,
-      ...(i <= 5 ? { examId: i } : { assignmentId: i - 5 }),
+    await prisma.result.create({
+      data: {
+        score: scores[i - 1]!,
+        studentId: `student${i}`,
+        ...(i <= 5 ? { examId: i } : { assignmentId: i - 5 }),
+      },
     });
   }
 
-  // ATTENDANCE
+  // 12. ATTENDANCE (Presensi Minggu Berjalan Senin–Jumat)
   const attendanceStatuses = [
     true,
     true,
@@ -448,47 +455,51 @@ async function main() {
     const attendanceDate = new Date(weekMonday);
     attendanceDate.setDate(weekMonday.getDate() + ((i - 1) % 5));
 
-    await db.orm.public.Attendance.create({
-      date: attendanceDate,
-      present: attendanceStatuses[i - 1]!,
-      studentId: `student${i}`,
-      lessonId: (i % 30) + 1,
+    await prisma.attendance.create({
+      data: {
+        date: attendanceDate,
+        present: attendanceStatuses[i - 1]!,
+        studentId: `student${i}`,
+        lessonId: (i % 30) + 1,
+      },
     });
   }
 
-  // EVENT (hari ini + 3 minggu ke depan)
+  // 13. EVENT (Agenda Sekolah Umum & Kelas)
   const eventDayOffsets = [0, 0, 7, 14, 21];
-
   for (let i = 1; i <= 5; i++) {
     const event = eventData[i - 1]!;
     const dayOffset = eventDayOffsets[i - 1]!;
     const startHour = i === 2 ? 13 : 8;
 
-    const startTime = createDateWithOffset(dayOffset, startHour, 0);
-    const endTime = createDateWithOffset(dayOffset, startHour + 2, 0);
-
-    await db.orm.public.Event.create({
-      title: event.title,
-      description: event.description,
-      startTime,
-      endTime,
-      classId: (i % 5) + 1,
+    await prisma.event.create({
+      data: {
+        title: event.title,
+        description: event.description,
+        startTime: createDateWithOffset(dayOffset, startHour, 0),
+        endTime: createDateWithOffset(dayOffset, startHour + 2, 0),
+        // Agenda pertama bersifat umum (Semua Kelas), sisanya per kelas
+        classId: i === 1 ? null : (i % 5) + 1,
+      },
     });
   }
 
-  // ANNOUNCEMENT (hari ini + ~3 minggu ke depan)
+  // 14. ANNOUNCEMENT (Pengumuman Umum & Kelas)
   for (let i = 1; i <= 5; i++) {
     const announcement = announcementData[i - 1]!;
 
-    await db.orm.public.Announcement.create({
-      title: announcement.title,
-      description: announcement.description,
-      date: createDateWithOffset((i - 1) * 5, 9, 0),
-      classId: (i % 5) + 1,
+    await prisma.announcement.create({
+      data: {
+        title: announcement.title,
+        description: announcement.description,
+        date: createDateWithOffset(-((i - 1) * 2), 9, 0),
+        // Pengumuman pertama bersifat umum (Semua Kelas), sisanya per kelas
+        classId: i === 1 ? null : (i % 5) + 1,
+      },
     });
   }
 
-  console.log("Seeding berhasil diselesaikan.");
+  console.log("Seeding database Prisma 6 berhasil diselesaikan!");
 }
 
 main()
@@ -497,5 +508,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await db.close();
+    await prisma.$disconnect();
   });

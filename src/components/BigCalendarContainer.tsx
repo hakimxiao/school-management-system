@@ -1,5 +1,5 @@
+import prisma from "@/lib/prisma";
 import { adjustScheduleToCurrentWeek } from "@/lib/utils";
-import { db } from "../../prisma/db";
 import BigCalendar from "./BigCalendar";
 
 type BigCalendarProps =
@@ -13,13 +13,13 @@ type BigCalendarProps =
     };
 
 const BigCalendarContainer = async (props: BigCalendarProps) => {
-  const dataRes = await db.orm.public.Lesson.where((lesson) => {
-    if (props.type === "teacherId") {
-      return lesson.teacherId.eq(props.id);
-    }
-
-    return lesson.classId.eq(props.id);
-  }).all();
+  const dataRes = await prisma.lesson.findMany({
+    where: {
+      ...(props.type === "teacherId"
+        ? { teacherId: props.id }
+        : { classId: props.id }),
+    },
+  });
 
   const data = dataRes.map((lesson) => ({
     title: lesson.name,
@@ -30,11 +30,7 @@ const BigCalendarContainer = async (props: BigCalendarProps) => {
 
   const schedule = adjustScheduleToCurrentWeek(data);
 
-  return (
-    <div className="">
-      <BigCalendar data={schedule} />
-    </div>
-  );
+  return <BigCalendar data={schedule} />;
 };
 
 export default BigCalendarContainer;

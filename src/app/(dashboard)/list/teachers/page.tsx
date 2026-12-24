@@ -1,19 +1,17 @@
 import FormContainer from "@/components/FormContainer";
+import { ListPageHeader, ViewDetailLink } from "@/components/ListPageHeader";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
-import TableSearch from "@/components/TableSearch";
 import Image from "next/image";
-import Link from "next/link";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { UserRole } from "@/lib/route-access";
-import { db } from "../../../../../prisma/db";
-import type { ResultType } from "@prisma/orm-postgres/components/runtime";
+import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { and, or } from "@prisma/orm-postgres/orm-client";
 
-const getColumns = (role: UserRole) => [
+const getColumns = () => [
   {
-    header: "Informasi",
+    header: "Informasi Guru",
     accessor: "info",
   },
   {
@@ -32,7 +30,7 @@ const getColumns = (role: UserRole) => [
     className: "hidden md:table-cell",
   },
   {
-    header: "Nomor telepon",
+    header: "Nomor Telepon",
     accessor: "phone",
     className: "hidden lg:table-cell",
   },
@@ -41,73 +39,100 @@ const getColumns = (role: UserRole) => [
     accessor: "address",
     className: "hidden lg:table-cell",
   },
-  ...(role === "admin" ? [{ header: "Aksi", accessor: "actions" }] : []),
+  { header: "Aksi", accessor: "actions" },
 ];
 
-const getTeachersQuery = () =>
-  db.orm.public.Teacher.include("subjects", (teacherSubjects) =>
-    teacherSubjects.include("subject"),
-  )
-    .include("classes")
-    .include("lessons", (lesson) => lesson.include("class"));
+type TeacherListItem = Prisma.TeacherGetPayload<{ include: { subjects: true; classes: true; lessons: { include: { class: true } } } }>;
 
-type TeacherListItem = ResultType<ReturnType<typeof getTeachersQuery>>;
+const renderRow = (item: TeacherListItem, role: UserRole) => {
+  const uniqueClasses = Array.from(
+    new Set(item.lessons.map((lesson) => lesson.class.name)),
+  );
 
-const renderRow = (item: TeacherListItem, role: UserRole) => (
-  <tr
-    key={item.id}
-    className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
-  >
-    <td className="flex items-center gap-4 p-4">
-      <Image
-        src={item.img || "/noAvatar.png"}
-        alt="Foto guru"
-        width={40}
-        height={40}
-        className="md:hidden xl:block size-10 rounded-full object-cover"
-      />
-      <div className="flex flex-col">
-        <h3 className="font-semibold">
-          {item.name} {item.surname}
-        </h3>
-        <p className="text-sm text-gray-500">{item?.email}</p>
-      </div>
-    </td>
-    <td className="hidden md:table-cell">{item.username}</td>
-    <td className="hidden md:table-cell">
-      {item.subjects.map((s) => s.subject.name).join(",")}
-    </td>
-    <td className="hidden md:table-cell">
-      {Array.from(
-        new Set(item.lessons.map((lesson) => lesson.class.name)),
-      ).join(", ")}
-    </td>
-    <td className="hidden md:table-cell">{item.phone}</td>
-    <td className="hidden md:table-cell">{item.address}</td>
-    <td>
-      <div className="flex items-center gap-2">
-        <Link
-          href={`/list/teachers/${item.id}`}
-          prefetch={false}
-          className="flex size-7 items-center justify-center rounded-full bg-lamaSky"
-        >
+  return (
+    <tr
+      key={item.id}
+      className="group transition-colors duration-150 hover:bg-indigo-50/40"
+    >
+      <td className="px-4 py-3.5">
+        <div className="flex items-center gap-3.5">
           <Image
-            src="/view.png"
-            alt="Lihat detail guru"
-            width={16}
-            height={16}
+            src={item.img || "/noAvatar.png"}
+            alt={`Foto ${item.name}`}
+            width={40}
+            height={40}
+            className="size-10 shrink-0 rounded-xl object-cover ring-2 ring-slate-100 md:hidden xl:block"
           />
-        </Link>
-        {role === "admin" && (
-          <>
-            <FormContainer table="teacher" type="update" data={item} />
-            <FormContainer table="teacher" type="delete" id={item.id} />
-          </>
+          <div className="flex min-w-0 flex-col">
+            <h3 className="truncate font-semibold text-slate-900">
+              {item.name} {item.surname}
+            </h3>
+            <p className="truncate text-xs text-slate-500">
+              {item.email || "Email belum diatur"}
+            </p>
+          </div>
+        </div>
+      </td>
+      <td className="hidden px-4 py-3.5 md:table-cell">
+        <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+          @{item.username}
+        </span>
+      </td>
+      <td className="hidden px-4 py-3.5 md:table-cell">
+        {item.subjects.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {item.subjects.map((s) => (
+              <span
+                key={s.id}
+                className="inline-flex items-center rounded-full bg-indigo-50/85 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200/60"
+              >
+                {s.name}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
         )}
-      </div>
-    </td>
-  </tr>
-);
+      </td>
+      <td className="hidden px-4 py-3.5 md:table-cell">
+        {uniqueClasses.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {uniqueClasses.map((className) => (
+              <span
+                key={className}
+                className="inline-flex items-center rounded-full bg-sky-50/85 px-2.5 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-sky-200/60"
+              >
+                {className}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        )}
+      </td>
+      <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-slate-600 lg:table-cell">
+        {item.phone || "—"}
+      </td>
+      <td className="hidden max-w-[200px] truncate px-4 py-3.5 text-xs text-slate-600 lg:table-cell">
+        {item.address || "—"}
+      </td>
+      <td className="px-4 py-3.5">
+        <div className="flex items-center gap-2">
+          <ViewDetailLink
+            href={`/list/teachers/${item.id}`}
+            label={`Lihat profil ${item.name} ${item.surname}`}
+          />
+          {role === "admin" && (
+            <>
+              <FormContainer table="teacher" type="update" data={item} />
+              <FormContainer table="teacher" type="delete" id={item.id} />
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+};
 
 const TeachersListPage = async ({
   searchParams,
@@ -115,7 +140,7 @@ const TeachersListPage = async ({
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) => {
   const { role } = await requireRouteAccess("/list/teachers");
-  const columns = getColumns(role);
+  const columns = getColumns();
   const { page, ...queryParams } = await searchParams;
   const p = getPageNumber(page);
 
@@ -143,89 +168,52 @@ const TeachersListPage = async ({
     }
   }
 
-  const [data, count] = await db.transaction(async (tx) => {
-    const teachers = tx.orm.public.Teacher;
-    const hasFilters = classId !== undefined || search !== undefined;
+  // Susun filter dari parameter URL (search, classId, dll.)
+  const filters: Prisma.TeacherWhereInput[] = [];
 
-    const teacherQuery = hasFilters
-      ? teachers.where((teacher) => {
-          const filters = [];
+  if (classId !== undefined) {
+    filters.push({ lessons: { some: { classId } } });
+  }
+  if (search !== undefined) {
+    const like = { contains: search, mode: "insensitive" as const };
+    filters.push({
+      OR: [{ name: like }, { surname: like }, { username: like }, { email: like }],
+    });
+  }
 
-          if (classId !== undefined) {
-            filters.push(
-              teacher.lessons.some((lesson) => lesson.classId.eq(classId)),
-            );
-          }
+  const where: Prisma.TeacherWhereInput = filters.length > 0 ? { AND: filters } : {};
 
-          if (search !== undefined) {
-            filters.push(
-              or(
-                teacher.name.ilike(`%${search}%`),
-                teacher.surname.ilike(`%${search}%`),
-                teacher.username.ilike(`%${search}%`),
-                teacher.email.ilike(`%${search}%`),
-              ),
-            );
-          }
-
-          if (filters.length === 1) {
-            return filters[0];
-          }
-
-          return and(...filters);
-        })
-      : teachers;
-
-    const data = await teacherQuery
-      .include("subjects", (teacherSubjects) =>
-        teacherSubjects.include("subject"),
-      )
-      .include("classes")
-      .include("lessons", (lesson) => lesson.include("class"))
-      .orderBy((teacher) => teacher.id.asc())
-      .limit(ITEM_PER_PAGE)
-      .offset(ITEM_PER_PAGE * (p - 1))
-      .all();
-
-    const countResult = await teacherQuery.aggregate((aggregate) => ({
-      totalTeachers: aggregate.count(),
-    }));
-
-    return [data, countResult.totalTeachers] as const;
-  });
+  const [data, count] = await prisma.$transaction([
+    prisma.teacher.findMany({
+      where,
+      include: { subjects: true, classes: true, lessons: { include: { class: true } } },
+      orderBy: { id: "asc" },
+      take: ITEM_PER_PAGE,
+      skip: ITEM_PER_PAGE * (p - 1),
+    }),
+    prisma.teacher.count({ where }),
+  ]);
 
   return (
-    <div className="bg-white p-4 rounded-md flex-1 m-4 mt-0">
-      {/* TOP */}
-      <div className="flex items-center justify-between">
-        <h1 className="hidden md:block text-lg font-semibold">Daftar guru</h1>
-        <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-          <TableSearch />
-          <div className="flex items-center gap-4 self-end">
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image
-                src="/filter.png"
-                alt="Saring data"
-                width={14}
-                height={14}
-              />
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
-            </button>
-            {role === "admin" && <FormContainer table="teacher" type="create" />}
-          </div>
-        </div>
-      </div>
+    <div className="m-4 mt-2 flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:m-6 sm:mt-4 sm:p-6">
+      <ListPageHeader
+        title="Direktori Guru"
+        subtitle="Kelola profil tenaga pendidik, mata pelajaran ampu, dan penugasan kelas"
+        count={count}
+        countLabel="guru"
+        createAction={
+          role === "admin" ? (
+            <FormContainer table="teacher" type="create" />
+          ) : undefined
+        }
+      />
 
-      {/* LIST */}
       <Table
         columns={columns}
         renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 
-      {/* PAGINATION*/}
       <Pagination page={p} count={count} />
     </div>
   );

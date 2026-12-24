@@ -2,7 +2,8 @@
 
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { db } from "../../prisma/db";
+import { createHash } from "node:crypto";
+import prisma from "./prisma";
 import type {
   ClassSchema,
   ExamSchema,
@@ -10,6 +11,22 @@ import type {
   SubjectSchema,
   TeacherSchema,
 } from "./formValidationSchemas";
+import {
+  classSchema,
+  examSchema,
+  studentSchema,
+  subjectSchema,
+  teacherSchema,
+} from "./formValidationSchemas";
+
+/**
+ * ============================================================================
+ * SERVER ACTIONS CRUD — PRISMA KLASIK (PRISMA v6) & CLERK
+ * ============================================================================
+ * Seluruh fungsi di file ini dijalankan di sisi server untuk menangani operasi
+ * Tambah (Create), Ubah (Update), dan Hapus (Delete) dengan aman.
+ * ============================================================================
+ */
 
 export type CurrentState = {
   success: boolean;
@@ -17,9 +34,55 @@ export type CurrentState = {
   message?: string;
 };
 
+/** Upload profil ditangani di server agar API secret Cloudinary tidak pernah ke browser. */
+export const uploadProfileImage = async (file: File): Promise<string> => {
+  const access = await requireRole(["admin"]);
+  if (!access.ok) throw new Error(access.state.message);
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error("Konfigurasi Cloudinary belum lengkap di file .env.");
+  }
+  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+    throw new Error("Pilih file gambar berukuran maksimal 5 MB.");
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = "school-management/profiles";
+  const signature = createHash("sha1")
+    .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
+    .digest("hex");
+  const payload = new FormData();
+  payload.set("file", file);
+  payload.set("api_key", apiKey);
+  payload.set("timestamp", String(timestamp));
+  payload.set("folder", folder);
+  payload.set("signature", signature);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+    { method: "POST", body: payload },
+  );
+  const result = (await response.json()) as {
+    secure_url?: string;
+    error?: { message?: string };
+  };
+  if (!response.ok || !result.secure_url) {
+    console.error("Cloudinary profile upload failed:", result.error?.message);
+    throw new Error("Foto profil gagal diunggah. Silakan coba lagi.");
+  }
+  return result.secure_url;
+};
+
 type ActionAuthResult =
   | { ok: true; userId: string; role: string }
   | { ok: false; state: CurrentState };
+
+// ============================================================================
+// HELPER OTORISASI & PENANGANAN ERROR
+// ============================================================================
 
 const requireRole = async (
   allowedRoles: readonly string[],
@@ -41,47 +104,36 @@ const requireRole = async (
   return { ok: true, userId, role };
 };
 
-const getPgErrorCode = (error: unknown): string | undefined => {
+const invalidInputState = (message: string): CurrentState => ({
+  success: false,
+  error: true,
+  message,
+});
+
+const getPrismaErrorCode = (error: unknown): string | undefined => {
   if (!error || typeof error !== "object") return undefined;
-  const err = error as {
-    code?: unknown;
-    sqlState?: unknown;
-    cause?: { code?: unknown; sqlState?: unknown };
-  };
-  const candidate =
-    err.sqlState ?? err.code ?? err.cause?.sqlState ?? err.cause?.code;
-  return typeof candidate === "string" ? candidate : undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
 };
 
-const isUniqueConstraintError = (error: unknown): boolean => {
-  if (!error || typeof error !== "object") return false;
-  const code = getPgErrorCode(error);
-  const message = String((error as { message?: unknown }).message ?? "");
-  return (
-    code === "23505" ||
-    message.includes("23505") ||
-    message.toLowerCase().includes("unique constraint") ||
-    message.toLowerCase().includes("duplicate key")
-  );
-};
+/** P2002 = Pelanggaran nilai unik (@unique) di Prisma */
+const isUniqueConstraintError = (error: unknown): boolean =>
+  getPrismaErrorCode(error) === "P2002";
 
-const isForeignKeyError = (error: unknown): boolean => {
-  if (!error || typeof error !== "object") return false;
-  const code = getPgErrorCode(error);
-  const message = String((error as { message?: unknown }).message ?? "");
-  return (
-    code === "23503" ||
-    message.includes("23503") ||
-    message.toLowerCase().includes("foreign key constraint") ||
-    message.toLowerCase().includes("violates foreign key")
-  );
-};
+/** P2003 = Pelanggaran relasi kunci asing (foreign key) di Prisma */
+const isForeignKeyError = (error: unknown): boolean =>
+  getPrismaErrorCode(error) === "P2003";
+
+/** P2025 = Data target update/delete tidak ditemukan di Prisma */
+const isRecordNotFoundError = (error: unknown): boolean =>
+  getPrismaErrorCode(error) === "P2025";
 
 const isClerkNotFoundError = (error: unknown): boolean => {
   if (!error || typeof error !== "object") return false;
   return (error as { status?: unknown }).status === 404;
 };
 
+/** Menerjemahkan kode error Clerk ke pesan Bahasa Indonesia yang ramah pengguna */
 const getClerkErrorMessage = (error: unknown): string | undefined => {
   if (!error || typeof error !== "object") return undefined;
   const maybeClerkError = error as {
@@ -128,6 +180,7 @@ const getClerkErrorMessage = (error: unknown): string | undefined => {
 
 type ClerkClientInstance = Awaited<ReturnType<typeof clerkClient>>;
 
+/** Menyinkronkan perubahan email utama ke akun Clerk pengguna (jika akun ada di Clerk) */
 const syncClerkPrimaryEmail = async (
   client: ClerkClientInstance,
   userId: string,
@@ -177,19 +230,21 @@ const parsePositiveIntId = (rawId: FormDataEntryValue | null): number | null => 
   return id;
 };
 
-const parseTeacherIds = (ids?: string[]): string[] =>
-  Array.from(new Set((ids ?? []).map((id) => id.trim()).filter(Boolean)));
+const parseUniqueStrings = (values?: string[]): string[] =>
+  Array.from(new Set((values ?? []).map((item) => item.trim()).filter(Boolean)));
 
-const parseSubjectIds = (ids?: string[]): number[] =>
+const parseUniquePositiveInts = (values?: string[]): number[] =>
   Array.from(
     new Set(
-      (ids ?? [])
-        .map((id) => Number(id))
-        .filter((id) => Number.isInteger(id) && id > 0),
+      (values ?? [])
+        .map((item) => Number(item))
+        .filter((num) => Number.isInteger(num) && num > 0),
     ),
   );
 
-// ==================== SUBJECT ====================
+// ============================================================================
+// 1. MATA PELAJARAN (SUBJECT)
+// ============================================================================
 
 export const createSubject = async (
   _currentState: CurrentState,
@@ -197,24 +252,20 @@ export const createSubject = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = subjectSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data mata pelajaran tidak valid.");
+  data = parsed.data;
 
   try {
-    const trimmedName = data.name.trim();
-    const teacherIds = parseTeacherIds(data.teachers);
+    const teacherIds = parseUniqueStrings(data.teachers);
 
-    await db.transaction(async (tx) => {
-      const createdSubject = await tx.orm.public.Subject.create({
-        name: trimmedName,
-      });
-
-      if (teacherIds.length > 0) {
-        await tx.orm.public.TeacherSubject.createAndCount(
-          teacherIds.map((teacherId) => ({
-            teacherId,
-            subjectId: createdSubject.id,
-          })),
-        );
-      }
+    await prisma.subject.create({
+      data: {
+        name: data.name.trim(),
+        teachers: {
+          connect: teacherIds.map((teacherId) => ({ id: teacherId })),
+        },
+      },
     });
 
     revalidatePath("/list/subjects");
@@ -226,9 +277,7 @@ export const createSubject = async (
       error: true,
       message: isUniqueConstraintError(error)
         ? "Nama mata pelajaran sudah terdaftar. Gunakan nama lain."
-        : isForeignKeyError(error)
-          ? "Salah satu guru pengampu tidak ditemukan."
-          : "Gagal menyimpan mata pelajaran. Silakan coba lagi.",
+        : "Gagal menyimpan mata pelajaran. Silakan coba lagi.",
     };
   }
 };
@@ -239,6 +288,9 @@ export const updateSubject = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = subjectSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data mata pelajaran tidak valid.");
+  data = parsed.data;
 
   if (!data.id) {
     return {
@@ -248,44 +300,18 @@ export const updateSubject = async (
     };
   }
 
-  const subjectId = data.id;
-
   try {
-    const trimmedName = data.name.trim();
-    const teacherIds = parseTeacherIds(data.teachers);
+    const teacherIds = parseUniqueStrings(data.teachers);
 
-    const updated = await db.transaction(async (tx) => {
-      const subject = await tx.orm.public.Subject.where((item) =>
-        item.id.eq(subjectId),
-      ).update({
-        name: trimmedName,
-      });
-
-      if (!subject) return null;
-
-      await tx.orm.public.TeacherSubject.where((ts) =>
-        ts.subjectId.eq(subjectId),
-      ).deleteAndCount();
-
-      if (teacherIds.length > 0) {
-        await tx.orm.public.TeacherSubject.createAndCount(
-          teacherIds.map((teacherId) => ({
-            teacherId,
-            subjectId,
-          })),
-        );
-      }
-
-      return subject;
+    await prisma.subject.update({
+      where: { id: data.id },
+      data: {
+        name: data.name.trim(),
+        teachers: {
+          set: teacherIds.map((teacherId) => ({ id: teacherId })),
+        },
+      },
     });
-
-    if (!updated) {
-      return {
-        success: false,
-        error: true,
-        message: "Data mata pelajaran tidak ditemukan.",
-      };
-    }
 
     revalidatePath("/list/subjects");
     return { success: true, error: false };
@@ -294,10 +320,10 @@ export const updateSubject = async (
     return {
       success: false,
       error: true,
-      message: isUniqueConstraintError(error)
-        ? "Nama mata pelajaran sudah digunakan oleh data lain."
-        : isForeignKeyError(error)
-          ? "Salah satu guru pengampu tidak ditemukan."
+      message: isRecordNotFoundError(error)
+        ? "Data mata pelajaran tidak ditemukan."
+        : isUniqueConstraintError(error)
+          ? "Nama mata pelajaran sudah digunakan oleh data lain."
           : "Gagal memperbarui mata pelajaran. Silakan coba lagi.",
     };
   }
@@ -311,7 +337,6 @@ export const deleteSubject = async (
   if (!access.ok) return access.state;
 
   const subjectId = parsePositiveIntId(data.get("id"));
-
   if (!subjectId) {
     return {
       success: false,
@@ -321,23 +346,9 @@ export const deleteSubject = async (
   }
 
   try {
-    const deleted = await db.transaction(async (tx) => {
-      await tx.orm.public.TeacherSubject.where((ts) =>
-        ts.subjectId.eq(subjectId),
-      ).deleteAndCount();
-
-      return tx.orm.public.Subject.where((subject) =>
-        subject.id.eq(subjectId),
-      ).delete();
+    await prisma.subject.delete({
+      where: { id: subjectId },
     });
-
-    if (!deleted) {
-      return {
-        success: false,
-        error: true,
-        message: "Data mata pelajaran tidak ditemukan.",
-      };
-    }
 
     revalidatePath("/list/subjects");
     return { success: true, error: false };
@@ -346,14 +357,18 @@ export const deleteSubject = async (
     return {
       success: false,
       error: true,
-      message: isForeignKeyError(error)
-        ? "Gagal menghapus mata pelajaran karena masih digunakan pada jadwal pelajaran."
-        : "Gagal menghapus mata pelajaran. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data mata pelajaran tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Gagal menghapus mata pelajaran karena masih digunakan pada jadwal pelajaran."
+          : "Gagal menghapus mata pelajaran. Silakan coba lagi.",
     };
   }
 };
 
-// ==================== CLASS ====================
+// ============================================================================
+// 2. KELAS (CLASS)
+// ============================================================================
 
 export const createClass = async (
   _currentState: CurrentState,
@@ -361,13 +376,18 @@ export const createClass = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = classSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data kelas tidak valid.");
+  data = parsed.data;
 
   try {
-    await db.orm.public.Class.create({
-      name: data.name.trim(),
-      capacity: data.capacity,
-      gradeId: data.gradeId,
-      supervisorId: data.supervisorId.trim(),
+    await prisma.class.create({
+      data: {
+        name: data.name.trim(),
+        capacity: data.capacity,
+        gradeId: data.gradeId,
+        supervisorId: data.supervisorId?.trim() || null,
+      },
     });
 
     revalidatePath("/list/classes");
@@ -392,6 +412,9 @@ export const updateClass = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = classSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data kelas tidak valid.");
+  data = parsed.data;
 
   if (!data.id) {
     return {
@@ -401,25 +424,16 @@ export const updateClass = async (
     };
   }
 
-  const classId = data.id;
-
   try {
-    const updated = await db.orm.public.Class.where((item) =>
-      item.id.eq(classId),
-    ).update({
-      name: data.name.trim(),
-      capacity: data.capacity,
-      gradeId: data.gradeId,
-      supervisorId: data.supervisorId.trim(),
+    await prisma.class.update({
+      where: { id: data.id },
+      data: {
+        name: data.name.trim(),
+        capacity: data.capacity,
+        gradeId: data.gradeId,
+        supervisorId: data.supervisorId?.trim() || null,
+      },
     });
-
-    if (!updated) {
-      return {
-        success: false,
-        error: true,
-        message: "Data kelas tidak ditemukan.",
-      };
-    }
 
     revalidatePath("/list/classes");
     return { success: true, error: false };
@@ -428,11 +442,13 @@ export const updateClass = async (
     return {
       success: false,
       error: true,
-      message: isUniqueConstraintError(error)
-        ? "Nama kelas sudah digunakan oleh kelas lain."
-        : isForeignKeyError(error)
-          ? "Tingkat kelas atau wali kelas yang dipilih tidak ditemukan."
-          : "Gagal memperbarui kelas. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data kelas tidak ditemukan."
+        : isUniqueConstraintError(error)
+          ? "Nama kelas sudah digunakan oleh kelas lain."
+          : isForeignKeyError(error)
+            ? "Tingkat kelas atau wali kelas yang dipilih tidak ditemukan."
+            : "Gagal memperbarui kelas. Silakan coba lagi.",
     };
   }
 };
@@ -445,7 +461,6 @@ export const deleteClass = async (
   if (!access.ok) return access.state;
 
   const classId = parsePositiveIntId(data.get("id"));
-
   if (!classId) {
     return {
       success: false,
@@ -455,17 +470,9 @@ export const deleteClass = async (
   }
 
   try {
-    const deleted = await db.orm.public.Class.where((item) =>
-      item.id.eq(classId),
-    ).delete();
-
-    if (!deleted) {
-      return {
-        success: false,
-        error: true,
-        message: "Data kelas tidak ditemukan.",
-      };
-    }
+    await prisma.class.delete({
+      where: { id: classId },
+    });
 
     revalidatePath("/list/classes");
     return { success: true, error: false };
@@ -474,14 +481,18 @@ export const deleteClass = async (
     return {
       success: false,
       error: true,
-      message: isForeignKeyError(error)
-        ? "Gagal menghapus kelas karena masih memiliki siswa, jadwal pelajaran, agenda, atau pengumuman terkait."
-        : "Gagal menghapus kelas. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data kelas tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Gagal menghapus kelas karena masih memiliki siswa, jadwal pelajaran, agenda, atau pengumuman terkait."
+          : "Gagal menghapus kelas. Silakan coba lagi.",
     };
   }
 };
 
-// ==================== TEACHER ====================
+// ============================================================================
+// 3. GURU (TEACHER)
+// ============================================================================
 
 export const createTeacher = async (
   _currentState: CurrentState,
@@ -489,13 +500,17 @@ export const createTeacher = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = teacherSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data guru tidak valid.");
+  data = parsed.data;
 
   const password = data.password?.trim() ?? "";
   if (password.length < 8) {
     return {
       success: false,
       error: true,
-      message: "Kata sandi wajib diisi minimal 8 karakter untuk akun guru baru.",
+      message:
+        "Kata sandi wajib diisi minimal 8 karakter untuk akun guru baru.",
     };
   }
 
@@ -514,30 +529,25 @@ export const createTeacher = async (
     });
     createdClerkUserId = user.id;
 
-    const subjectIds = parseSubjectIds(data.subjects);
+    const subjectIds = parseUniquePositiveInts(data.subjects);
 
-    await db.transaction(async (tx) => {
-      await tx.orm.public.Teacher.create({
+    await prisma.teacher.create({
+      data: {
         id: user.id,
         username: data.username.trim(),
         name: data.name.trim(),
         surname: data.surname.trim(),
         email: email || null,
         phone: data.phone?.trim() || null,
-        address: data.address.trim() || null,
+        address: data.address.trim(),
         img: data.img || null,
         bloodType: data.bloodType,
         sex: data.sex,
-      });
-
-      if (subjectIds.length > 0) {
-        await tx.orm.public.TeacherSubject.createAndCount(
-          subjectIds.map((subjectId) => ({
-            teacherId: user.id,
-            subjectId,
-          })),
-        );
-      }
+        birthday: data.birthday,
+        subjects: {
+          connect: subjectIds.map((subjectId) => ({ id: subjectId })),
+        },
+      },
     });
 
     revalidatePath("/list/teachers");
@@ -545,6 +555,7 @@ export const createTeacher = async (
   } catch (error) {
     console.error(error);
 
+    // Rollback akun Clerk jika penyimpanan ke PostgreSQL gagal
     if (createdClerkUserId) {
       try {
         const client = await clerkClient();
@@ -561,9 +572,7 @@ export const createTeacher = async (
         getClerkErrorMessage(error) ??
         (isUniqueConstraintError(error)
           ? "Username, email, atau nomor telepon guru sudah terdaftar."
-          : isForeignKeyError(error)
-            ? "Salah satu mata pelajaran yang dipilih tidak ditemukan."
-            : "Gagal menambahkan guru. Silakan coba lagi."),
+          : "Gagal menambahkan guru. Silakan coba lagi."),
     };
   }
 };
@@ -574,6 +583,9 @@ export const updateTeacher = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = teacherSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data guru tidak valid.");
+  data = parsed.data;
 
   if (!data.id) {
     return {
@@ -589,56 +601,42 @@ export const updateTeacher = async (
   try {
     const email = data.email?.trim() || "";
     const client = await clerkClient();
-    await client.users.updateUser(teacherId, {
-      username: data.username.trim(),
-      ...(password !== "" ? { password } : {}),
-      firstName: data.name.trim(),
-      lastName: data.surname.trim(),
-    });
-    await syncClerkPrimaryEmail(client, teacherId, email);
 
-    const subjectIds = parseSubjectIds(data.subjects);
+    try {
+      await client.users.updateUser(teacherId, {
+        username: data.username.trim(),
+        ...(password !== "" ? { password } : {}),
+        firstName: data.name.trim(),
+        lastName: data.surname.trim(),
+      });
+      await syncClerkPrimaryEmail(client, teacherId, email);
+    } catch (clerkError) {
+      // Abaikan 404 khusus untuk data contoh (seed) yang tidak terdaftar di Clerk
+      if (!isClerkNotFoundError(clerkError)) {
+        throw clerkError;
+      }
+    }
 
-    const updated = await db.transaction(async (tx) => {
-      const teacher = await tx.orm.public.Teacher.where((item) =>
-        item.id.eq(teacherId),
-      ).update({
+    const subjectIds = parseUniquePositiveInts(data.subjects);
+
+    await prisma.teacher.update({
+      where: { id: teacherId },
+      data: {
         username: data.username.trim(),
         name: data.name.trim(),
         surname: data.surname.trim(),
         email: email || null,
         phone: data.phone?.trim() || null,
-        address: data.address.trim() || null,
+        address: data.address.trim(),
         img: data.img || null,
         bloodType: data.bloodType,
         sex: data.sex,
-      });
-
-      if (!teacher) return null;
-
-      await tx.orm.public.TeacherSubject.where((ts) =>
-        ts.teacherId.eq(teacherId),
-      ).deleteAndCount();
-
-      if (subjectIds.length > 0) {
-        await tx.orm.public.TeacherSubject.createAndCount(
-          subjectIds.map((subjectId) => ({
-            teacherId,
-            subjectId,
-          })),
-        );
-      }
-
-      return teacher;
+        birthday: data.birthday,
+        subjects: {
+          set: subjectIds.map((subjectId) => ({ id: subjectId })),
+        },
+      },
     });
-
-    if (!updated) {
-      return {
-        success: false,
-        error: true,
-        message: "Data guru tidak ditemukan.",
-      };
-    }
 
     revalidatePath("/list/teachers");
     revalidatePath(`/list/teachers/${teacherId}`);
@@ -650,10 +648,10 @@ export const updateTeacher = async (
       error: true,
       message:
         getClerkErrorMessage(error) ??
-        (isUniqueConstraintError(error)
-          ? "Username, email, atau nomor telepon sudah digunakan oleh guru lain."
-          : isForeignKeyError(error)
-            ? "Salah satu mata pelajaran yang dipilih tidak ditemukan."
+        (isRecordNotFoundError(error)
+          ? "Data guru tidak ditemukan."
+          : isUniqueConstraintError(error)
+            ? "Username, email, atau nomor telepon sudah digunakan oleh guru lain."
             : "Gagal memperbarui data guru. Silakan coba lagi."),
     };
   }
@@ -676,21 +674,9 @@ export const deleteTeacher = async (
   }
 
   try {
-    const deleted = await db.transaction(async (tx) => {
-      await tx.orm.public.TeacherSubject.where((ts) =>
-        ts.teacherId.eq(id),
-      ).deleteAndCount();
-
-      return tx.orm.public.Teacher.where((item) => item.id.eq(id)).delete();
+    await prisma.teacher.delete({
+      where: { id },
     });
-
-    if (!deleted) {
-      return {
-        success: false,
-        error: true,
-        message: "Data guru tidak ditemukan.",
-      };
-    }
 
     try {
       const client = await clerkClient();
@@ -708,14 +694,18 @@ export const deleteTeacher = async (
     return {
       success: false,
       error: true,
-      message: isForeignKeyError(error)
-        ? "Gagal menghapus guru karena masih menjadi wali kelas atau pengajar jadwal pelajaran."
-        : "Gagal menghapus data guru. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data guru tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Gagal menghapus guru karena masih memiliki jadwal pelajaran aktif."
+          : "Gagal menghapus data guru. Silakan coba lagi.",
     };
   }
 };
 
-// ==================== STUDENT ====================
+// ============================================================================
+// 4. SISWA (STUDENT)
+// ============================================================================
 
 export const createStudent = async (
   _currentState: CurrentState,
@@ -723,6 +713,9 @@ export const createStudent = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = studentSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data siswa tidak valid.");
+  data = parsed.data;
 
   const password = data.password?.trim() ?? "";
   if (password.length < 8) {
@@ -737,11 +730,10 @@ export const createStudent = async (
   let createdClerkUserId: string | null = null;
 
   try {
-    const classItem = await db.orm.public.Class.where((c) =>
-      c.id.eq(data.classId),
-    )
-      .select("id", "capacity")
-      .first();
+    const classItem = await prisma.class.findUnique({
+      where: { id: data.classId },
+      include: { _count: { select: { students: true } } },
+    });
 
     if (!classItem) {
       return {
@@ -751,13 +743,7 @@ export const createStudent = async (
       };
     }
 
-    const studentCount = await db.orm.public.Student.where((s) =>
-      s.classId.eq(data.classId),
-    ).aggregate((aggregate) => ({
-      total: aggregate.count(),
-    }));
-
-    if (studentCount.total >= classItem.capacity) {
+    if (classItem._count.students >= classItem.capacity) {
       return {
         success: false,
         error: true,
@@ -777,20 +763,23 @@ export const createStudent = async (
     });
     createdClerkUserId = user.id;
 
-    await db.orm.public.Student.create({
-      id: user.id,
-      username: data.username.trim(),
-      name: data.name.trim(),
-      surname: data.surname.trim(),
-      email: email || null,
-      phone: data.phone?.trim() || null,
-      address: data.address.trim() || null,
-      img: data.img || null,
-      bloodType: data.bloodType,
-      sex: data.sex,
-      gradeId: data.gradeId,
-      classId: data.classId,
-      parentId: data.parentId.trim(),
+    await prisma.student.create({
+      data: {
+        id: user.id,
+        username: data.username.trim(),
+        name: data.name.trim(),
+        surname: data.surname.trim(),
+        email: email || null,
+        phone: data.phone?.trim() || null,
+        address: data.address.trim(),
+        img: data.img || null,
+        bloodType: data.bloodType,
+        sex: data.sex,
+        birthday: data.birthday,
+        gradeId: data.gradeId,
+        classId: data.classId,
+        parentId: data.parentId.trim(),
+      },
     });
 
     revalidatePath("/list/students");
@@ -827,6 +816,9 @@ export const updateStudent = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
+  const parsed = studentSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data siswa tidak valid.");
+  data = parsed.data;
 
   if (!data.id) {
     return {
@@ -842,38 +834,39 @@ export const updateStudent = async (
   try {
     const email = data.email?.trim() || "";
     const client = await clerkClient();
-    await client.users.updateUser(studentId, {
-      username: data.username.trim(),
-      ...(password !== "" ? { password } : {}),
-      firstName: data.name.trim(),
-      lastName: data.surname.trim(),
-    });
-    await syncClerkPrimaryEmail(client, studentId, email);
 
-    const updated = await db.orm.public.Student.where((item) =>
-      item.id.eq(studentId),
-    ).update({
-      username: data.username.trim(),
-      name: data.name.trim(),
-      surname: data.surname.trim(),
-      email: email || null,
-      phone: data.phone?.trim() || null,
-      address: data.address.trim() || null,
-      img: data.img || null,
-      bloodType: data.bloodType,
-      sex: data.sex,
-      gradeId: data.gradeId,
-      classId: data.classId,
-      parentId: data.parentId.trim(),
-    });
-
-    if (!updated) {
-      return {
-        success: false,
-        error: true,
-        message: "Data siswa tidak ditemukan.",
-      };
+    try {
+      await client.users.updateUser(studentId, {
+        username: data.username.trim(),
+        ...(password !== "" ? { password } : {}),
+        firstName: data.name.trim(),
+        lastName: data.surname.trim(),
+      });
+      await syncClerkPrimaryEmail(client, studentId, email);
+    } catch (clerkError) {
+      if (!isClerkNotFoundError(clerkError)) {
+        throw clerkError;
+      }
     }
+
+    await prisma.student.update({
+      where: { id: studentId },
+      data: {
+        username: data.username.trim(),
+        name: data.name.trim(),
+        surname: data.surname.trim(),
+        email: email || null,
+        phone: data.phone?.trim() || null,
+        address: data.address.trim(),
+        img: data.img || null,
+        bloodType: data.bloodType,
+        sex: data.sex,
+        birthday: data.birthday,
+        gradeId: data.gradeId,
+        classId: data.classId,
+        parentId: data.parentId.trim(),
+      },
+    });
 
     revalidatePath("/list/students");
     revalidatePath(`/list/students/${studentId}`);
@@ -885,11 +878,13 @@ export const updateStudent = async (
       error: true,
       message:
         getClerkErrorMessage(error) ??
-        (isUniqueConstraintError(error)
-          ? "Username, email, atau nomor telepon sudah digunakan oleh siswa lain."
-          : isForeignKeyError(error)
-            ? "ID orang tua/wali, tingkat kelas, atau kelas tidak ditemukan."
-            : "Gagal memperbarui data siswa. Silakan coba lagi."),
+        (isRecordNotFoundError(error)
+          ? "Data siswa tidak ditemukan."
+          : isUniqueConstraintError(error)
+            ? "Username, email, atau nomor telepon sudah digunakan oleh siswa lain."
+            : isForeignKeyError(error)
+              ? "ID orang tua/wali, tingkat kelas, atau kelas tidak ditemukan."
+              : "Gagal memperbarui data siswa. Silakan coba lagi."),
     };
   }
 };
@@ -911,17 +906,9 @@ export const deleteStudent = async (
   }
 
   try {
-    const deleted = await db.orm.public.Student.where((item) =>
-      item.id.eq(id),
-    ).delete();
-
-    if (!deleted) {
-      return {
-        success: false,
-        error: true,
-        message: "Data siswa tidak ditemukan.",
-      };
-    }
+    await prisma.student.delete({
+      where: { id },
+    });
 
     try {
       const client = await clerkClient();
@@ -939,14 +926,93 @@ export const deleteStudent = async (
     return {
       success: false,
       error: true,
-      message: isForeignKeyError(error)
-        ? "Gagal menghapus siswa karena masih memiliki data nilai atau kehadiran terkait."
-        : "Gagal menghapus data siswa. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data siswa tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Gagal menghapus siswa karena masih memiliki data nilai atau kehadiran terkait."
+          : "Gagal menghapus data siswa. Silakan coba lagi.",
     };
   }
 };
 
-// ==================== EXAM ====================
+/** Hapus action untuk entitas akademik yang menggunakan ID numerik. */
+const deleteNumericRecord = async (
+  data: FormData,
+  table: "lesson" | "assignment" | "result" | "attendance" | "event" | "announcement",
+  path: string,
+): Promise<CurrentState> => {
+  const access = await requireRole(["admin"]);
+  if (!access.ok) return access.state;
+  const id = parsePositiveIntId(data.get("id"));
+  if (!id) return { success: false, error: true, message: "ID data tidak valid." };
+
+  try {
+    switch (table) {
+      case "lesson": await prisma.lesson.delete({ where: { id } }); break;
+      case "assignment": await prisma.assignment.delete({ where: { id } }); break;
+      case "result": await prisma.result.delete({ where: { id } }); break;
+      case "attendance": await prisma.attendance.delete({ where: { id } }); break;
+      case "event": await prisma.event.delete({ where: { id } }); break;
+      case "announcement": await prisma.announcement.delete({ where: { id } }); break;
+    }
+    revalidatePath(path);
+    return { success: true, error: false };
+  } catch (error) {
+    console.error(`Gagal menghapus ${table}:`, error);
+    return {
+      success: false,
+      error: true,
+      message: isRecordNotFoundError(error)
+        ? "Data tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Data masih digunakan oleh data lain dan tidak dapat dihapus."
+          : "Gagal menghapus data. Silakan coba lagi.",
+    };
+  }
+};
+
+export const deleteLesson = async (_state: CurrentState, data: FormData) =>
+  await deleteNumericRecord(data, "lesson", "/list/lessons");
+export const deleteAssignment = async (_state: CurrentState, data: FormData) =>
+  await deleteNumericRecord(data, "assignment", "/list/assignments");
+export const deleteResult = async (_state: CurrentState, data: FormData) =>
+  await deleteNumericRecord(data, "result", "/list/results");
+export const deleteAttendance = async (_state: CurrentState, data: FormData) =>
+  await deleteNumericRecord(data, "attendance", "/list/attendances");
+export const deleteEvent = async (_state: CurrentState, data: FormData) =>
+  await deleteNumericRecord(data, "event", "/list/events");
+export const deleteAnnouncement = async (_state: CurrentState, data: FormData) =>
+  await deleteNumericRecord(data, "announcement", "/list/announcements");
+
+export const deleteParent = async (
+  _state: CurrentState,
+  data: FormData,
+): Promise<CurrentState> => {
+  const access = await requireRole(["admin"]);
+  if (!access.ok) return access.state;
+  const id = String(data.get("id") ?? "").trim();
+  if (!id) return { success: false, error: true, message: "ID wali tidak valid." };
+  try {
+    await prisma.parent.delete({ where: { id } });
+    revalidatePath("/list/parents");
+    return { success: true, error: false };
+  } catch (error) {
+    console.error("Gagal menghapus wali:", error);
+    return {
+      success: false,
+      error: true,
+      message: isRecordNotFoundError(error)
+        ? "Data wali tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Wali masih terhubung dengan data siswa. Pindahkan siswa terlebih dahulu."
+          : "Gagal menghapus data wali. Silakan coba lagi.",
+    };
+  }
+};
+
+// ============================================================================
+// 5. UJIAN (EXAM)
+// ============================================================================
 
 export const createExam = async (
   _currentState: CurrentState,
@@ -954,6 +1020,9 @@ export const createExam = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin", "teacher"]);
   if (!access.ok) return access.state;
+  const parsed = examSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data ujian tidak valid.");
+  data = parsed.data;
 
   if (data.endTime <= data.startTime) {
     return {
@@ -965,13 +1034,15 @@ export const createExam = async (
 
   try {
     if (access.role === "teacher") {
-      const teacherLesson = await db.orm.public.Lesson.where((lesson) =>
-        lesson.id.eq(data.lessonId),
-      )
-        .select("id", "teacherId")
-        .first();
+      const isTeacherLesson = await prisma.lesson.findFirst({
+        where: {
+          id: data.lessonId,
+          teacherId: access.userId,
+        },
+        select: { id: true },
+      });
 
-      if (!teacherLesson || teacherLesson.teacherId !== access.userId) {
+      if (!isTeacherLesson) {
         return {
           success: false,
           error: true,
@@ -981,11 +1052,13 @@ export const createExam = async (
       }
     }
 
-    await db.orm.public.Exam.create({
-      title: data.title.trim(),
-      startTime: data.startTime,
-      endTime: data.endTime,
-      lessonId: data.lessonId,
+    await prisma.exam.create({
+      data: {
+        title: data.title.trim(),
+        startTime: data.startTime,
+        endTime: data.endTime,
+        lessonId: data.lessonId,
+      },
     });
 
     revalidatePath("/list/exams");
@@ -1008,6 +1081,9 @@ export const updateExam = async (
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin", "teacher"]);
   if (!access.ok) return access.state;
+  const parsed = examSchema.safeParse(data);
+  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data ujian tidak valid.");
+  data = parsed.data;
 
   if (!data.id) {
     return {
@@ -1025,17 +1101,20 @@ export const updateExam = async (
     };
   }
 
-  const examId = data.id;
-
   try {
     if (access.role === "teacher") {
-      const existingExam = await db.orm.public.Exam.where((exam) =>
-        exam.id.eq(examId),
-      )
-        .include("lesson", (lesson) => lesson.select("id", "teacherId"))
-        .first();
+      const [existingExam, targetLesson] = await Promise.all([
+        prisma.exam.findFirst({
+          where: { id: data.id, lesson: { teacherId: access.userId } },
+          select: { id: true },
+        }),
+        prisma.lesson.findFirst({
+          where: { id: data.lessonId, teacherId: access.userId },
+          select: { id: true },
+        }),
+      ]);
 
-      if (!existingExam || existingExam.lesson?.teacherId !== access.userId) {
+      if (!existingExam) {
         return {
           success: false,
           error: true,
@@ -1043,13 +1122,7 @@ export const updateExam = async (
         };
       }
 
-      const teacherLesson = await db.orm.public.Lesson.where((lesson) =>
-        lesson.id.eq(data.lessonId),
-      )
-        .select("id", "teacherId")
-        .first();
-
-      if (!teacherLesson || teacherLesson.teacherId !== access.userId) {
+      if (!targetLesson) {
         return {
           success: false,
           error: true,
@@ -1059,22 +1132,15 @@ export const updateExam = async (
       }
     }
 
-    const updated = await db.orm.public.Exam.where((exam) =>
-      exam.id.eq(examId),
-    ).update({
-      title: data.title.trim(),
-      startTime: data.startTime,
-      endTime: data.endTime,
-      lessonId: data.lessonId,
+    await prisma.exam.update({
+      where: { id: data.id },
+      data: {
+        title: data.title.trim(),
+        startTime: data.startTime,
+        endTime: data.endTime,
+        lessonId: data.lessonId,
+      },
     });
-
-    if (!updated) {
-      return {
-        success: false,
-        error: true,
-        message: "Data ujian tidak ditemukan.",
-      };
-    }
 
     revalidatePath("/list/exams");
     return { success: true, error: false };
@@ -1083,9 +1149,11 @@ export const updateExam = async (
     return {
       success: false,
       error: true,
-      message: isForeignKeyError(error)
-        ? "Jadwal pelajaran yang dipilih tidak ditemukan."
-        : "Gagal memperbarui ujian. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data ujian tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Jadwal pelajaran yang dipilih tidak ditemukan."
+          : "Gagal memperbarui ujian. Silakan coba lagi.",
     };
   }
 };
@@ -1098,7 +1166,6 @@ export const deleteExam = async (
   if (!access.ok) return access.state;
 
   const examId = parsePositiveIntId(data.get("id"));
-
   if (!examId) {
     return {
       success: false,
@@ -1109,13 +1176,12 @@ export const deleteExam = async (
 
   try {
     if (access.role === "teacher") {
-      const existingExam = await db.orm.public.Exam.where((exam) =>
-        exam.id.eq(examId),
-      )
-        .include("lesson", (lesson) => lesson.select("id", "teacherId"))
-        .first();
+      const existingExam = await prisma.exam.findFirst({
+        where: { id: examId, lesson: { teacherId: access.userId } },
+        select: { id: true },
+      });
 
-      if (!existingExam || existingExam.lesson?.teacherId !== access.userId) {
+      if (!existingExam) {
         return {
           success: false,
           error: true,
@@ -1124,17 +1190,9 @@ export const deleteExam = async (
       }
     }
 
-    const deleted = await db.orm.public.Exam.where((exam) =>
-      exam.id.eq(examId),
-    ).delete();
-
-    if (!deleted) {
-      return {
-        success: false,
-        error: true,
-        message: "Data ujian tidak ditemukan.",
-      };
-    }
+    await prisma.exam.delete({
+      where: { id: examId },
+    });
 
     revalidatePath("/list/exams");
     return { success: true, error: false };
@@ -1143,9 +1201,11 @@ export const deleteExam = async (
     return {
       success: false,
       error: true,
-      message: isForeignKeyError(error)
-        ? "Gagal menghapus ujian karena masih memiliki data nilai terkait."
-        : "Gagal menghapus ujian. Silakan coba lagi.",
+      message: isRecordNotFoundError(error)
+        ? "Data ujian tidak ditemukan."
+        : isForeignKeyError(error)
+          ? "Gagal menghapus ujian karena masih memiliki data nilai terkait."
+          : "Gagal menghapus ujian. Silakan coba lagi.",
     };
   }
 };

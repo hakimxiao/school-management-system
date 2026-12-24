@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createTeacher, updateTeacher } from "@/lib/actions";
+import { createTeacher, updateTeacher, uploadProfileImage } from "@/lib/actions";
 import {
   teacherSchema,
   type TeacherSchema,
@@ -48,6 +48,7 @@ const TeacherForm = ({
   const sexSelectId = useId();
 
   const [img, setImg] = useState<string | undefined>(data?.img ?? undefined);
+  const [imageFile, setImageFile] = useState<File>();
 
   const defaultSubjects: string[] =
     data?.subjects
@@ -57,6 +58,10 @@ const TeacherForm = ({
           : String(item?.subjectId ?? item?.subject?.id ?? item?.id ?? ""),
       )
       .filter(Boolean) ?? [];
+
+  const defaultBirthday = data?.birthday
+    ? new Date(data.birthday).toISOString().split("T")[0]
+    : undefined;
 
   const {
     register,
@@ -76,6 +81,7 @@ const TeacherForm = ({
       phone: data?.phone ?? "",
       address: data?.address ?? "",
       bloodType: data?.bloodType ?? "",
+      ...(defaultBirthday ? { birthday: new Date(defaultBirthday) } : {}),
       sex: data?.sex ?? "MALE",
       subjects: defaultSubjects,
     },
@@ -89,7 +95,7 @@ const TeacherForm = ({
     },
   );
 
-  const onSubmit = handleSubmit((formData) => {
+  const onSubmit = handleSubmit(async (formData) => {
     if (type === "create" && (!formData.password || formData.password.trim().length < 8)) {
       setError("password", {
         type: "manual",
@@ -98,9 +104,16 @@ const TeacherForm = ({
       return;
     }
 
-    startTransition(() => {
-      formAction({ ...formData, img });
-    });
+    try {
+      const imageUrl = imageFile ? await uploadProfileImage(imageFile) : img;
+      if (imageFile) {
+        setImg(imageUrl);
+        setImageFile(undefined);
+      }
+      startTransition(() => formAction({ ...formData, img: imageUrl }));
+    } catch (error) {
+      notifyToast("error", "Foto gagal diunggah", error instanceof Error ? error.message : "Silakan coba lagi.");
+    }
   });
 
   const router = useRouter();
@@ -242,6 +255,15 @@ const TeacherForm = ({
             }}
           />
 
+          <InputField
+            label="Tanggal lahir"
+            name="birthday"
+            type="date"
+            defaultValue={defaultBirthday}
+            register={register}
+            error={errors.birthday}
+          />
+
           <div className="flex flex-col gap-1.5 w-full">
             <label htmlFor={bloodTypeSelectId} className={fieldLabelClass}>
               Golongan darah
@@ -291,9 +313,8 @@ const TeacherForm = ({
           <AvatarUploadField
             currentImg={data?.img}
             onFileChange={(file) => {
-              if (!file) {
-                setImg(data?.img ?? undefined);
-              }
+              setImageFile(file);
+              if (!file) setImg(data?.img ?? undefined);
             }}
           />
 

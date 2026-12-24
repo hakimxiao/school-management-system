@@ -6,8 +6,6 @@ import moment from "moment";
 
 import "moment/locale/id";
 
-import { calendarEvents } from "@/lib/data";
-
 import { useState } from "react";
 
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -58,7 +56,26 @@ const BigCalendar = ({ data }: BigCalendarProps) => {
   const [view, setView] = useState<View>(Views.WORK_WEEK);
 
   return (
-    <div>
+    <div className="flex flex-col gap-3">
+      {data.length === 0 && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-600">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            className="size-4 shrink-0 text-indigo-500"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M10 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5.25h.008v.008H10V6.75Z"
+            />
+          </svg>
+          <span>Belum ada sesi jadwal pelajaran terdaftar untuk minggu ini.</span>
+        </div>
+      )}
       <Calendar
         localizer={localizer}
         events={data}

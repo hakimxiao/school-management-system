@@ -178,7 +178,7 @@ const ClassForm = ({
 
           <div className="flex flex-col gap-1.5 w-full">
             <label htmlFor={supervisorSelectId} className={fieldLabelClass}>
-              Wali kelas
+              Wali kelas (opsional)
             </label>
             <div className="relative">
               <select
@@ -190,9 +190,7 @@ const ClassForm = ({
                 {...register("supervisorId")}
                 defaultValue={data?.supervisorId ?? ""}
               >
-                <option value="" disabled>
-                  Pilih wali kelas
-                </option>
+                <option value="">— Belum ditentukan —</option>
                 {teachers.map(
                   (teacher: { id: string; name: string; surname: string }) => (
                     <option value={teacher.id} key={teacher.id}>

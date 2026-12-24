@@ -1,46 +1,59 @@
 "use client";
 
-import Image from "next/image";
-import { PieChart, Pie, Sector, Cell, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, ResponsiveContainer } from "recharts";
 
 const data = [
-  { name: "Group A", value: 92, fill: "#C3EBFA" },
-  { name: "Group B", value: 8, fill: "#FAE27C" },
+  { name: "Capaian", value: 92, fill: "#4f46e5" },
+  { name: "Sisa", value: 8, fill: "#e2e8f0" },
 ];
 
 const Performance = () => {
   return (
-    <div className="bg-white p-4 rounded-md h-80 relative">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Prestasi akademik</h1>
-        <Image
-          src="/moreDark.png"
-          alt="Opsi lainnya"
-          width={16}
-          height={16}
-        />
+    <div className="relative flex h-80 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-bold tracking-tight text-slate-900">
+            Prestasi Akademik
+          </h2>
+          <p className="text-xs text-slate-500">Indeks performa kumulatif</p>
+        </div>
+        <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/60">
+          Sangat Baik
+        </span>
       </div>
-      <ResponsiveContainer>
-        <PieChart>
-          <Pie
-            dataKey="value"
-            startAngle={180}
-            endAngle={0}
-            data={data}
-            cx="50%"
-            cy="50%"
-            innerRadius={70}
-            fill="#8884d8"
-          />
-        </PieChart>
-      </ResponsiveContainer>
-      <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center">
-        <h1 className="text-3xl font-bold">9.2</h1>
-        <p className="text-xs text-gray-300">dari nilai maksimal 10</p>
+
+      <div className="relative flex-1">
+        <ResponsiveContainer>
+          <PieChart>
+            <Pie
+              dataKey="value"
+              startAngle={180}
+              endAngle={0}
+              data={data}
+              cx="50%"
+              cy="65%"
+              innerRadius={72}
+              outerRadius={96}
+              cornerRadius={8}
+              stroke="none"
+            />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-x-0 top-[54%] -translate-y-1/2 text-center">
+          <p className="text-3xl font-extrabold tracking-tight text-slate-900">
+            9.2
+          </p>
+          <p className="mt-0.5 text-xs font-medium text-slate-400">
+            dari nilai maksimal 10
+          </p>
+        </div>
       </div>
-      <h2 className="font-medium absolute bottom-16 left-0 right-0 m-auto text-center">
-        Semester 1 – Semester 2
-      </h2>
+
+      <div className="flex items-center justify-center">
+        <span className="inline-flex items-center rounded-xl bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200/80">
+          Semester 1 – Semester 2
+        </span>
+      </div>
     </div>
   );
 };

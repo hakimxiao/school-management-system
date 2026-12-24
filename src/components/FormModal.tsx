@@ -2,14 +2,20 @@
 
 import {
   deleteClass,
+  deleteAnnouncement,
+  deleteAssignment,
+  deleteAttendance,
+  deleteEvent,
   deleteExam,
+  deleteLesson,
+  deleteParent,
+  deleteResult,
   deleteStudent,
   deleteSubject,
   deleteTeacher,
   type CurrentState,
 } from "@/lib/actions";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   useActionState,
@@ -82,16 +88,6 @@ const AnnouncementForm = dynamic(() => import("./forms/AnnouncementForm"), {
   loading: () => <FormLoadingSkeleton />,
 });
 
-const unimplementedDeleteAction = async (
-  _currentState: CurrentState,
-  _formData: FormData,
-): Promise<CurrentState> => ({
-  success: false,
-  error: true,
-  message:
-    "Server action hapus untuk tabel ini belum ditambahkan di src/lib/actions.ts.",
-});
-
 const deleteActionMap: Record<
   FormContainerProps["table"],
   (currentState: CurrentState, data: FormData) => Promise<CurrentState>
@@ -101,13 +97,13 @@ const deleteActionMap: Record<
   teacher: deleteTeacher,
   student: deleteStudent,
   exam: deleteExam,
-  parent: unimplementedDeleteAction,
-  lesson: unimplementedDeleteAction,
-  assignment: unimplementedDeleteAction,
-  result: unimplementedDeleteAction,
-  attendance: unimplementedDeleteAction,
-  event: unimplementedDeleteAction,
-  announcement: unimplementedDeleteAction,
+  parent: deleteParent,
+  lesson: deleteLesson,
+  assignment: deleteAssignment,
+  result: deleteResult,
+  attendance: deleteAttendance,
+  event: deleteEvent,
+  announcement: deleteAnnouncement,
 };
 
 const forms: {
@@ -314,13 +310,19 @@ const FormModal = ({
   id,
   relatedData,
 }: FormContainerProps & { relatedData?: any }) => {
-  const size = type === "create" ? "w-8 h-8" : "w-7 h-7";
-  const bgColor =
+  const actionLabel =
     type === "create"
-      ? "bg-lamaYellow hover:brightness-95"
+      ? `Tambah ${tableLabels[table]}`
       : type === "update"
-        ? "bg-lamaSky hover:brightness-95"
-        : "bg-lamaPurple hover:brightness-95";
+        ? `Ubah ${tableLabels[table]}`
+        : `Hapus ${tableLabels[table]}`;
+
+  const triggerClass =
+    type === "create"
+      ? "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 px-3.5 text-xs font-semibold text-white shadow-sm shadow-indigo-600/20 transition-all duration-150 hover:from-indigo-700 hover:to-sky-700 hover:shadow active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+      : type === "update"
+        ? "inline-flex size-8 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-50/85 text-sky-700 shadow-2xs transition-all duration-150 hover:border-sky-300 hover:bg-sky-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/35"
+        : "inline-flex size-8 items-center justify-center rounded-xl border border-rose-200/80 bg-rose-50/85 text-rose-600 shadow-2xs transition-all duration-150 hover:border-rose-300 hover:bg-rose-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/35";
 
   const accentBarClass =
     type === "delete"
@@ -355,28 +357,60 @@ const FormModal = ({
     <>
       <button
         type="button"
-        title={
-          type === "create"
-            ? `Tambah ${tableLabels[table]}`
-            : type === "update"
-              ? `Ubah ${tableLabels[table]}`
-              : `Hapus ${tableLabels[table]}`
-        }
-        className={`${size} flex items-center justify-center rounded-full ${bgColor} shadow-sm transition-all duration-150 hover:scale-105 active:scale-95`}
+        aria-label={actionLabel}
+        title={actionLabel}
+        className={triggerClass}
         onClick={() => setOpen(true)}
       >
-        <Image
-          src={`/${type}.png`}
-          alt={
-            type === "create"
-              ? "Tambah data"
-              : type === "update"
-                ? "Ubah data"
-                : "Hapus data"
-          }
-          width={16}
-          height={16}
-        />
+        {type === "create" ? (
+          <>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              className="size-4 shrink-0"
+            >
+              <path
+                d="M10 4.16667V15.8333M4.16667 10H15.8333"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="hidden sm:inline">Tambah</span>
+          </>
+        ) : type === "update" ? (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            className="size-3.5"
+          >
+            <path
+              d="M14.0514 3.73889C14.7023 3.08802 15.7576 3.08802 16.4084 3.73889C17.0593 4.38977 17.0593 5.44504 16.4084 6.09592L6.52628 15.9781L3.33331 16.6667L4.02191 13.4737L14.0514 3.73889Z"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            className="size-3.5"
+          >
+            <path
+              d="M13.3333 5V4.33333C13.3333 3.39991 13.3333 2.9332 13.1517 2.57668C12.9919 2.26308 12.7369 2.00811 12.4233 1.84832C12.0668 1.66667 11.6001 1.66667 10.6667 1.66667H9.33333C8.39991 1.66667 7.9332 1.66667 7.57668 1.84832C7.26308 2.00811 7.00811 2.26308 6.84832 2.57668C6.66667 2.9332 6.66667 3.39991 6.66667 4.33333V5M2.5 5H17.5M15.8333 5V14.3333C15.8333 15.7335 15.8333 16.4335 15.5608 16.9683C15.3212 17.4387 14.9387 17.8212 14.4683 18.0608C13.9335 18.3333 13.2335 18.3333 11.8333 18.3333H8.16667C6.76654 18.3333 6.06647 18.3333 5.53169 18.0608C5.06129 17.8212 4.67883 17.4387 4.43915 16.9683C4.16667 16.4335 4.16667 15.7335 4.16667 14.3333V5M8.33333 8.75V13.75M11.6667 8.75V13.75"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
       </button>
       {open &&
         createPortal(

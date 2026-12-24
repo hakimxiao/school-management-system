@@ -2,19 +2,127 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  body {
+    @apply antialiased text-slate-800 selection:bg-indigo-100 selection:text-indigo-900;
+  }
+}
+
+/* Navigation Progress Bar */
+@keyframes widyalokaNavProgress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.nav-progress-bar {
+  animation: widyalokaNavProgress 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* React Calendar (Dashboard Event Calendar) */
 .react-calendar {
   width: 100% !important;
   border: none !important;
-  font-family: "Inter", sans-serif !important;
+  background: transparent !important;
+  font-family: "Inter", system-ui, -apple-system, sans-serif !important;
+}
+
+.react-calendar__navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px !important;
+  margin-bottom: 10px !important;
+}
+
+.react-calendar__navigation button {
+  min-width: 34px !important;
+  height: 34px !important;
+  border-radius: 10px !important;
+  background: transparent;
+  color: #334155;
+  font-size: 13px;
+  transition: all 150ms ease;
+}
+
+.react-calendar__navigation button:enabled:hover,
+.react-calendar__navigation button:enabled:focus {
+  background-color: #f1f5f9 !important;
+  color: #0f172a;
 }
 
 .react-calendar__navigation__label__labelText {
-  font-weight: 600;
+  font-weight: 600 !important;
+  font-size: 13.5px !important;
+  color: #0f172a;
+  text-transform: capitalize;
 }
 
-.react-calendar__tile--active {
-  background-color: #c3ebfa !important;
-  color: black !important;
+.react-calendar__month-view__weekdays {
+  text-align: center;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.react-calendar__month-view__weekdays__weekday abbr {
+  text-decoration: none !important;
+}
+
+.react-calendar__tile {
+  border-radius: 10px !important;
+  padding: 9px 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 500;
+  color: #334155;
+  transition: all 150ms ease;
+}
+
+.react-calendar__tile:enabled:hover,
+.react-calendar__tile:enabled:focus {
+  background-color: #f1f5f9 !important;
+  color: #0f172a;
+}
+
+.react-calendar__month-view__days__day--neighboringMonth {
+  color: #cbd5e1 !important;
+}
+
+.react-calendar__tile--now {
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  font-weight: 700 !important;
+}
+
+.react-calendar__tile--now:enabled:hover,
+.react-calendar__tile--now:enabled:focus {
+  background: #e0e7ff !important;
+}
+
+.react-calendar__tile--active,
+.react-calendar__tile--active:enabled:hover,
+.react-calendar__tile--active:enabled:focus {
+  background: linear-gradient(135deg, #4f46e5 0%, #0284c7 100%) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 6px 14px -3px rgba(79, 70, 229, 0.35);
+}
+
+/* React Big Calendar (Weekly Class & Teacher Schedule) */
+.rbc-calendar {
+  font-family: "Inter", system-ui, -apple-system, sans-serif !important;
+}
+
+.rbc-toolbar {
+  margin-bottom: 14px !important;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .rbc-btn-group:first-child {
@@ -22,89 +130,172 @@
 }
 
 .rbc-toolbar-label {
-  text-align: right !important;
-  padding: 0px 20px !important;
+  text-align: left !important;
+  padding: 0 4px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: #334155 !important;
+  text-transform: capitalize;
 }
 
 .rbc-btn-group:last-child {
-  font-size: 13px !important;
+  display: inline-flex !important;
+  padding: 3px !important;
+  border-radius: 12px !important;
+  background-color: #f1f5f9 !important;
+  border: 1px solid #e2e8f0 !important;
+  font-size: 12px !important;
+  gap: 2px;
 }
 
 .rbc-btn-group:last-child button {
   border: none !important;
-  background-color: #f1f0ff !important;
-  margin-left: 2px !important;
+  border-radius: 9px !important;
+  background-color: transparent !important;
+  color: #475569 !important;
+  font-weight: 500 !important;
+  padding: 5px 12px !important;
+  margin: 0 !important;
+  transition: all 150ms ease;
 }
 
-.rbc-toolbar button.rbc-active {
-  background-color: #dbdafe !important;
-  box-shadow: none !important;
+.rbc-btn-group:last-child button:hover {
+  color: #0f172a !important;
+}
+
+.rbc-toolbar button.rbc-active,
+.rbc-toolbar button.rbc-active:hover,
+.rbc-toolbar button.rbc-active:focus {
+  background-color: #ffffff !important;
+  color: #4338ca !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
 }
 
 .rbc-time-view {
-  border-color: #eee !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  background: #ffffff;
 }
 
 .rbc-time-header {
+  display: flex !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  background-color: #f8fafc !important;
+}
+
+.rbc-time-header-content {
+  border-left: 1px solid #e2e8f0 !important;
+}
+
+.rbc-header {
+  padding: 10px 6px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
+  border-bottom: none !important;
+  text-transform: capitalize;
+}
+
+.rbc-header + .rbc-header {
+  border-left: 1px solid #f1f5f9 !important;
+}
+
+.rbc-allday-cell {
   display: none !important;
 }
 
 .rbc-time-content {
-  border: none !important;
+  border-top: none !important;
+}
+
+.rbc-time-content > * + * > * {
+  border-left: 1px solid #f1f5f9 !important;
 }
 
 .rbc-time-gutter.rbc-time-column {
-  font-size: 12px !important;
+  font-size: 11.5px !important;
+  font-weight: 500;
+  color: #64748b;
+  background-color: #f8fafc !important;
 }
 
 .rbc-time-gutter.rbc-time-column .rbc-timeslot-group {
-  padding: 0px 20px !important;
+  padding: 0 14px !important;
+  background-color: #f8fafc !important;
 }
 
 .rbc-timeslot-group {
-  background-color: #f7fdff !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  min-height: 54px !important;
+  background-color: #ffffff !important;
+}
+
+.rbc-day-slot .rbc-time-slot {
+  border-top: 1px dashed #f8fafc !important;
+}
+
+.rbc-today {
+  background-color: rgba(238, 242, 255, 0.35) !important;
+}
+
+.rbc-current-time-indicator {
+  background-color: #4f46e5 !important;
+  height: 2px !important;
 }
 
 .rbc-day-slot {
-  font-size: 14px !important;
+  font-size: 13px !important;
 }
 
 .rbc-event {
   border: none !important;
-  color: black !important;
-  padding: 10px !important;
-  margin: 10px !important;
-  width: 99% !important;
+  border-radius: 10px !important;
+  color: #0f172a !important;
+  padding: 8px 10px !important;
+  margin: 2px 4px !important;
+  width: calc(100% - 8px) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: transform 150ms ease, box-shadow 150ms ease;
 }
 
-.rbc-event:nth-child(1) {
-  background-color: #e2f8ff !important;
+.rbc-event:hover {
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.1);
 }
-.rbc-event:nth-child(2) {
-  background-color: #fefce8 !important;
+
+.rbc-event:nth-child(4n + 1) {
+  background-color: #f0f9ff !important;
+  border-left: 3.5px solid #0284c7 !important;
+  color: #0c4a6e !important;
 }
-.rbc-event:nth-child(3) {
-  background-color: #f2f1ff !important;
+.rbc-event:nth-child(4n + 2) {
+  background-color: #eef2ff !important;
+  border-left: 3.5px solid #4f46e5 !important;
+  color: #312e81 !important;
 }
-.rbc-event:nth-child(4) {
-  background-color: #fdf2fb !important;
+.rbc-event:nth-child(4n + 3) {
+  background-color: #fffbeb !important;
+  border-left: 3.5px solid #d97706 !important;
+  color: #78350f !important;
 }
-.rbc-event:nth-child(5) {
-  background-color: #e2f8ff !important;
-}
-.rbc-event:nth-child(6) {
-  background-color: #fefce8 !important;
-}
-.rbc-event:nth-child(7) {
-  background-color: #f2f1ff !important;
-}
-.rbc-event:nth-child(8) {
-  background-color: #fdf2fb !important;
+.rbc-event:nth-child(4n + 4) {
+  background-color: #ecfdf5 !important;
+  border-left: 3.5px solid #059669 !important;
+  color: #064e3b !important;
 }
 
 .rbc-event-label {
-  color: gray !important;
-  margin-bottom: 5px;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  opacity: 0.78;
+  margin-bottom: 3px;
+}
+
+.rbc-event-content {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.3;
 }
 
 .no-scrollbar {

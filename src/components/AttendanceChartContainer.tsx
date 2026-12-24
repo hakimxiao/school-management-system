@@ -1,37 +1,41 @@
-import Image from "next/image";
+import prisma from "@/lib/prisma";
 import AttendanceChart from "./AttendanceChart";
-import { db } from "../../prisma/db";
 
 const AttendanceChartContainer = async () => {
   const today = new Date();
   const dayOfWeek = today.getDay();
-  const daysSinceModay = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const daysSinceMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
 
   const lastMonday = new Date(today);
-  lastMonday.setDate(today.getDate() - daysSinceModay);
+  lastMonday.setDate(today.getDate() - daysSinceMonday);
+  lastMonday.setHours(0, 0, 0, 0);
 
-  const resData = await db.orm.public.Attendance.where((a) =>
-    a.date.gte(lastMonday),
-  )
-    .select("date", "present")
-    .all();
+  // Ambil seluruh data presensi sejak hari Senin minggu berjalan
+  const resData = await prisma.attendance.findMany({
+    where: {
+      date: { gte: lastMonday },
+    },
+    select: {
+      date: true,
+      present: true,
+    },
+  });
 
-  const daysOfWeek = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  const daysOfWeek = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
 
-  const attendanceMap: { [key: string]: { present: number; absent: number } } =
-    {
-      Mon: { present: 0, absent: 0 },
-      Tue: { present: 0, absent: 0 },
-      Wed: { present: 0, absent: 0 },
-      Thu: { present: 0, absent: 0 },
-      Fri: { present: 0, absent: 0 },
-    };
+  const attendanceMap: Record<string, { present: number; absent: number }> = {
+    Mon: { present: 0, absent: 0 },
+    Tue: { present: 0, absent: 0 },
+    Wed: { present: 0, absent: 0 },
+    Thu: { present: 0, absent: 0 },
+    Fri: { present: 0, absent: 0 },
+  };
 
-  resData.forEach((item) => {
-    const itemDate = new Date(item.date);
+  for (const item of resData) {
+    const itemDay = new Date(item.date).getDay();
 
-    if (dayOfWeek >= 1 && dayOfWeek <= 5) {
-      const dayName = daysOfWeek[dayOfWeek - 1];
+    if (itemDay >= 1 && itemDay <= 5) {
+      const dayName = daysOfWeek[itemDay - 1];
 
       if (item.present) {
         attendanceMap[dayName].present += 1;
@@ -39,7 +43,7 @@ const AttendanceChartContainer = async () => {
         attendanceMap[dayName].absent += 1;
       }
     }
-  });
+  }
 
   const data = daysOfWeek.map((day) => ({
     name: day,
@@ -47,13 +51,32 @@ const AttendanceChartContainer = async () => {
     absent: attendanceMap[day].absent,
   }));
 
+  const totalPresent = data.reduce((sum, d) => sum + d.present, 0);
+  const totalAbsent = data.reduce((sum, d) => sum + d.absent, 0);
+
   return (
-    <div className="bg-white rounded-lg p-4 h-full">
-      <div className="flex justify-between items-center">
-        <h1 className="text-lg font-semibold">Kehadiran</h1>
-        <Image src="/moreDark.png" alt="" width={20} height={20} />
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-bold tracking-tight text-slate-900">
+            Statistik Kehadiran
+          </h2>
+          <p className="text-xs text-slate-500">Rekapitulasi minggu berjalan</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/60">
+            <span className="size-1.5 rounded-full bg-indigo-600" />
+            Hadir: {totalPresent}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200/60">
+            <span className="size-1.5 rounded-full bg-amber-400" />
+            Absen: {totalAbsent}
+          </span>
+        </div>
       </div>
-      <AttendanceChart data={data} />
+      <div className="mt-2 min-h-0 flex-1">
+        <AttendanceChart data={data} />
+      </div>
     </div>
   );
 };

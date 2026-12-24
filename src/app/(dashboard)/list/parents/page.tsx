@@ -1,18 +1,14 @@
 import FormModal from "@/components/FormModal";
+import { ListPageHeader } from "@/components/ListPageHeader";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
-import TableSearch from "@/components/TableSearch";
-import Image from "next/image";
-import { db } from "../../../../../prisma/db";
-import type { ResultType } from "@prisma/orm-postgres/components/runtime";
+import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
-import { or } from "@prisma/orm-postgres/orm-client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { UserRole } from "@/lib/route-access";
 
-const getParentQuery = () => db.orm.public.Parent.include("students");
-
-type ParentListItem = ResultType<ReturnType<typeof getParentQuery>>;
+type ParentListItem = Prisma.ParentGetPayload<{ include: { students: true } }>;
 
 const getColumns = (role: UserRole) => [
   {
@@ -45,37 +41,62 @@ const getColumns = (role: UserRole) => [
     : []),
 ];
 
-const renderRow = (item: ParentListItem, role: UserRole) => (
-  <tr
-    key={item.id}
-    className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
-  >
-    <td className="flex items-center gap-4 p-4">
-      <div className="flex flex-col">
-        <h3 className="font-semibold">{item.name}</h3>
-        <p className="text-sm text-gray-500">{item?.email}</p>
-      </div>
-    </td>
-    <td className="hidden md:table-cell">
-      {item.students
-        .map((student) => `${student.name} ${student.surname}`)
-        .join(", ")}
-    </td>
-    <td className="hidden md:table-cell">{item?.phone}</td>
-    <td className="hidden md:table-cell">{item.address}</td>
-    <td>
-      <div className="flex items-center gap-2">
-        {role === "admin" && (
-          <>
-            <FormModal table="parent" type="update" data={item} />
+const renderRow = (item: ParentListItem, role: UserRole) => {
+  const initials = `${item.name[0] ?? ""}${item.surname[0] ?? ""}`.toUpperCase();
 
-            <FormModal table="parent" type="delete" id={item.id} />
-          </>
+  return (
+    <tr
+      key={item.id}
+      className="group transition-colors duration-150 hover:bg-indigo-50/40"
+    >
+      <td className="px-4 py-3.5">
+        <div className="flex items-center gap-3.5">
+          <div className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xs font-bold text-amber-700 ring-1 ring-amber-200/70 sm:flex">
+            {initials || "OT"}
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <h3 className="truncate font-semibold text-slate-900">
+              {item.name} {item.surname}
+            </h3>
+            <p className="truncate text-xs text-slate-500">
+              {item.email || "Email belum diatur"}
+            </p>
+          </div>
+        </div>
+      </td>
+      <td className="hidden px-4 py-3.5 md:table-cell">
+        {item.students.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {item.students.map((student) => (
+              <span
+                key={student.id}
+                className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/60"
+              >
+                {student.name} {student.surname}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-xs text-slate-400">Belum terhubung</span>
         )}
-      </div>
-    </td>
-  </tr>
-);
+      </td>
+      <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-slate-600 md:table-cell">
+        {item.phone || "—"}
+      </td>
+      <td className="hidden max-w-[220px] truncate px-4 py-3.5 text-xs text-slate-600 lg:table-cell">
+        {item.address || "—"}
+      </td>
+      {role === "admin" && (
+        <td className="px-4 py-3.5">
+          <div className="flex items-center gap-2">
+            <FormModal table="parent" type="update" data={item} />
+            <FormModal table="parent" type="delete" id={item.id} />
+          </div>
+        </td>
+      )}
+    </tr>
+  );
+};
 
 const ParentsListPage = async ({
   searchParams,
@@ -102,66 +123,47 @@ const ParentsListPage = async ({
     }
   }
 
-  const [data, count] = await db.transaction(async (tx) => {
-    const parents = tx.orm.public.Parent;
-    const hasFilter = search !== undefined;
+  // Susun filter dari parameter URL (search, classId, dll.)
+  const filters: Prisma.ParentWhereInput[] = [];
 
-    const parentsQuery = hasFilter
-      ? parents.where((parent) =>
-          or(
-            parent.name.ilike(`%${search}%`),
-            parent.surname.ilike(`%${search}%`),
-            parent.email.ilike(`%${search}%`),
-          ),
-        )
-      : parents;
+  if (search !== undefined) {
+    const like = { contains: search, mode: "insensitive" as const };
+    filters.push({ OR: [{ name: like }, { surname: like }, { email: like }] });
+  }
 
-    const data = await parentsQuery
-      .include("students")
-      .orderBy((parent) => parent.id.asc())
-      .limit(ITEM_PER_PAGE)
-      .offset(ITEM_PER_PAGE * (p - 1))
-      .all();
+  const where: Prisma.ParentWhereInput = filters.length > 0 ? { AND: filters } : {};
 
-    const countResult = await parentsQuery.aggregate((aggregate) => ({
-      totalParents: aggregate.count(),
-    }));
-
-    return [data, countResult.totalParents] as const;
-  });
+  const [data, count] = await prisma.$transaction([
+    prisma.parent.findMany({
+      where,
+      include: { students: true },
+      orderBy: { id: "asc" },
+      take: ITEM_PER_PAGE,
+      skip: ITEM_PER_PAGE * (p - 1),
+    }),
+    prisma.parent.count({ where }),
+  ]);
 
   return (
-    <div className="bg-white p-4 rounded-md flex-1 m-4 mt-0">
-      {/* TOP */}
-      <div className="flex items-center justify-between">
-        <h1 className="hidden md:block text-lg font-semibold">Daftar orang tua</h1>
-        <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
-          <TableSearch />
-          <div className="flex items-center gap-4 self-end">
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image
-                src="/filter.png"
-                alt="Saring data"
-                width={14}
-                height={14}
-              />
-            </button>
-            <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="Urutkan data" width={14} height={14} />
-            </button>
-            {role === "admin" && <FormModal table="parent" type="create" />}
-          </div>
-        </div>
-      </div>
+    <div className="m-4 mt-2 flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:m-6 sm:mt-4 sm:p-6">
+      <ListPageHeader
+        title="Direktori Orang Tua"
+        subtitle="Daftar wali murid terdaftar beserta keterkaitan data peserta didik"
+        count={count}
+        countLabel="wali"
+        createAction={
+          role === "admin" ? (
+            <FormModal table="parent" type="create" />
+          ) : undefined
+        }
+      />
 
-      {/* LIST */}
       <Table
         columns={columns}
         renderRow={(item) => renderRow(item, role)}
         data={data}
       />
 
-      {/* PAGINATION*/}
       <Pagination page={p} count={count} />
     </div>
   );

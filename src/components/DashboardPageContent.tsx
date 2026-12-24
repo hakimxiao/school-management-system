@@ -15,11 +15,21 @@ export default function DashboardPageContent({
   const { isNavigating } = useDashboardNavigation();
 
   return (
-    <div
-      className={`relative min-h-0 flex-1 ${isNavigating ? "pointer-events-none opacity-60" : ""}`}
+    <main
+      className={`relative min-h-0 flex-1 transition-opacity duration-200 ${
+        isNavigating ? "pointer-events-none opacity-65" : "opacity-100"
+      }`}
       aria-busy={isNavigating}
     >
+      {isNavigating && (
+        <div
+          aria-hidden="true"
+          className="sticky top-0 z-20 h-0.5 w-full overflow-hidden bg-indigo-100/70"
+        >
+          <div className="nav-progress-bar h-full w-1/3 rounded-full bg-gradient-to-r from-indigo-600 via-sky-500 to-cyan-400" />
+        </div>
+      )}
       {children}
-    </div>
+    </main>
   );
 }

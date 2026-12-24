@@ -1,6 +1,6 @@
+import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { cache } from "react";
-import { db } from "../../prisma/db";
 import FormModal from "./FormModal";
 
 export type FormContainerProps = {
@@ -22,63 +22,55 @@ export type FormContainerProps = {
   id?: number | string;
 };
 
+/**
+ * Helper ter-cache per request untuk mencegah query berulang ketika satu halaman
+ * merender banyak tombol "Ubah" di setiap baris tabel.
+ */
 const getTeachersOptions = cache(async () =>
-  db.orm.public.Teacher.select("id", "name", "surname")
-    .orderBy((teacher) => teacher.name.asc())
-    .all(),
+  prisma.teacher.findMany({
+    select: { id: true, name: true, surname: true },
+    orderBy: { name: "asc" },
+  }),
 );
 
 const getGradesOptions = cache(async () =>
-  db.orm.public.Grade.select("id", "level")
-    .orderBy((grade) => grade.level.asc())
-    .all(),
+  prisma.grade.findMany({
+    select: { id: true, level: true },
+    orderBy: { level: "asc" },
+  }),
 );
 
 const getSubjectsOptions = cache(async () =>
-  db.orm.public.Subject.select("id", "name")
-    .orderBy((subject) => subject.name.asc())
-    .all(),
+  prisma.subject.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  }),
 );
 
-const getClassesWithStudentCount = cache(async () => {
-  const [classes, studentCounts] = await Promise.all([
-    db.orm.public.Class.select("id", "name", "capacity")
-      .orderBy((classRow) => classRow.name.asc())
-      .all(),
-    db.orm.public.Student.groupBy("classId").aggregate((aggregate) => ({
-      total: aggregate.count(),
-    })),
-  ]);
+const getClassesWithStudentCount = cache(async () =>
+  prisma.class.findMany({
+    include: { _count: { select: { students: true } } },
+    orderBy: { name: "asc" },
+  }),
+);
 
-  const countByClassId = new Map(
-    studentCounts.map((item) => [item.classId, item.total]),
-  );
+const getLessonsOptions = cache(async (teacherId?: string) =>
+  prisma.lesson.findMany({
+    where: teacherId ? { teacherId } : undefined,
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  }),
+);
 
-  return classes.map((classRow) => ({
-    ...classRow,
-    _count: {
-      students: countByClassId.get(classRow.id) ?? 0,
-    },
-  }));
-});
-
-const getLessonsOptions = cache(async (teacherId?: string) => {
-  const lessonsQuery = teacherId
-    ? db.orm.public.Lesson.where((lesson) => lesson.teacherId.eq(teacherId))
-    : db.orm.public.Lesson;
-
-  return lessonsQuery
-    .select("id", "name")
-    .orderBy((lesson) => lesson.name.asc())
-    .all();
-});
-
+/**
+ * Server Component pembungkus `FormModal` untuk memuat data relasi dropdown
+ * (seperti daftar guru, tingkat kelas, mata pelajaran, atau jadwal) dari Prisma.
+ */
 const FormContainer = async ({ table, type, data, id }: FormContainerProps) => {
   let relatedData = {};
 
   const { userId, sessionClaims } = await auth();
   const role = sessionClaims?.metadata?.role;
-  const currentUserId = userId;
 
   if (type !== "delete") {
     switch (table) {
@@ -110,7 +102,7 @@ const FormContainer = async ({ table, type, data, id }: FormContainerProps) => {
       }
       case "exam": {
         const examLessons = await getLessonsOptions(
-          role === "teacher" && currentUserId ? currentUserId : undefined,
+          role === "teacher" && userId ? userId : undefined,
         );
         relatedData = { lessons: examLessons };
         break;
