@@ -33,6 +33,27 @@ const getTeachersOptions = cache(async () =>
   }),
 );
 
+const getParentsOptions = cache(async () =>
+  prisma.parent.findMany({
+    select: {
+      id: true,
+      name: true,
+      surname: true,
+      username: true,
+      email: true,
+      phone: true,
+    },
+    orderBy: [{ name: "asc" }, { surname: "asc" }],
+  }),
+);
+
+const getStudentsOptions = cache(async () =>
+  prisma.student.findMany({
+    select: { id: true, name: true, surname: true, username: true },
+    orderBy: [{ name: "asc" }, { surname: "asc" }],
+  }),
+);
+
 const getGradesOptions = cache(async () =>
   prisma.grade.findMany({
     select: { id: true, level: true },
@@ -69,6 +90,22 @@ const getLessonsOptions = cache(async (teacherId?: string) =>
   }),
 );
 
+const getExamsOptions = cache(async (teacherId?: string) =>
+  prisma.exam.findMany({
+    where: teacherId ? { lesson: { teacherId } } : undefined,
+    include: { lesson: { include: { subject: true, class: true } } },
+    orderBy: { title: "asc" },
+  }),
+);
+
+const getAssignmentsOptions = cache(async (teacherId?: string) =>
+  prisma.assignment.findMany({
+    where: teacherId ? { lesson: { teacherId } } : undefined,
+    include: { lesson: { include: { subject: true, class: true } } },
+    orderBy: { title: "asc" },
+  }),
+);
+
 /**
  * Server Component pembungkus `FormModal` untuk memuat data relasi dropdown
  * (seperti daftar guru, tingkat kelas, mata pelajaran, atau jadwal) dari Prisma.
@@ -100,11 +137,16 @@ const FormContainer = async ({ table, type, data, id }: FormContainerProps) => {
         break;
       }
       case "student": {
-        const [studentGrades, studentClasses] = await Promise.all([
+        const [studentGrades, studentClasses, studentParents] = await Promise.all([
           getGradesOptions(),
           getClassesWithStudentCount(),
+          getParentsOptions(),
         ]);
-        relatedData = { classes: studentClasses, grades: studentGrades };
+        relatedData = {
+          classes: studentClasses,
+          grades: studentGrades,
+          parents: studentParents,
+        };
         break;
       }
       case "lesson": {
@@ -126,6 +168,29 @@ const FormContainer = async ({ table, type, data, id }: FormContainerProps) => {
           role === "teacher" && userId ? userId : undefined,
         );
         relatedData = { lessons: examLessons };
+        break;
+      }
+      case "attendance": {
+        const [students, lessons] = await Promise.all([
+          getStudentsOptions(),
+          getLessonsOptions(role === "teacher" && userId ? userId : undefined),
+        ]);
+        relatedData = { students, lessons };
+        break;
+      }
+      case "result": {
+        const teacherId = role === "teacher" && userId ? userId : undefined;
+        const [students, exams, assignments] = await Promise.all([
+          getStudentsOptions(),
+          getExamsOptions(teacherId),
+          getAssignmentsOptions(teacherId),
+        ]);
+        relatedData = { students, exams, assignments };
+        break;
+      }
+      case "event":
+      case "announcement": {
+        relatedData = { classes: await getClassesOptions() };
         break;
       }
       default:

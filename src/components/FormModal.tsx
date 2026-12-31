@@ -157,8 +157,13 @@ const forms: {
   parent: (setOpen, type, data) => (
     <ParentForm type={type} data={data} setOpen={setOpen} />
   ),
-  lesson: (setOpen, type, data) => (
-    <LessonForm type={type} data={data} setOpen={setOpen} />
+  lesson: (setOpen, type, data, relatedData) => (
+    <LessonForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
   ),
   assignment: (setOpen, type, data, relatedData) => (
     <AssignmentForm
@@ -168,17 +173,17 @@ const forms: {
       relatedData={relatedData}
     />
   ),
-  result: (setOpen, type, data) => (
-    <ResultForm type={type} data={data} setOpen={setOpen} />
+  result: (setOpen, type, data, relatedData) => (
+    <ResultForm type={type} data={data} setOpen={setOpen} relatedData={relatedData} />
   ),
-  attendance: (setOpen, type, data) => (
-    <AttendanceForm type={type} data={data} setOpen={setOpen} />
+  attendance: (setOpen, type, data, relatedData) => (
+    <AttendanceForm type={type} data={data} setOpen={setOpen} relatedData={relatedData} />
   ),
-  event: (setOpen, type, data) => (
-    <EventForm type={type} data={data} setOpen={setOpen} />
+  event: (setOpen, type, data, relatedData) => (
+    <EventForm type={type} data={data} setOpen={setOpen} relatedData={relatedData} />
   ),
-  announcement: (setOpen, type, data) => (
-    <AnnouncementForm type={type} data={data} setOpen={setOpen} />
+  announcement: (setOpen, type, data, relatedData) => (
+    <AnnouncementForm type={type} data={data} setOpen={setOpen} relatedData={relatedData} />
   ),
 };
 

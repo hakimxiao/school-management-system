@@ -18,6 +18,7 @@ import {
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import InputField from "../InputField";
+import { SearchableSelectField } from "./SelectAndTextareaFields";
 import {
   getCustomProfileImage,
   getProfileAvatarFallback,
@@ -49,13 +50,12 @@ const StudentForm = ({
 }) => {
   const bloodTypeSelectId = useId();
   const sexSelectId = useId();
-  const gradeSelectId = useId();
-  const classSelectId = useId();
 
   const [img, setImg] = useState<string | undefined>(
     getCustomProfileImage(data?.img),
   );
   const [imageUploading, setImageUploading] = useState(false);
+  const [isRelationSearchOpen, setIsRelationSearchOpen] = useState(false);
 
   const defaultBirthday = data?.birthday
     ? new Date(data.birthday).toISOString().split("T")[0]
@@ -65,6 +65,7 @@ const StudentForm = ({
     register,
     handleSubmit,
     setError,
+    setValue,
     control,
     formState: { errors },
   } = useForm<StudentSchema>({
@@ -131,10 +132,35 @@ const StudentForm = ({
     }
   }, [state, router, setOpen, type]);
 
-  const { grades = [], classes = [] } = relatedData ?? {};
+  const { grades = [], classes = [], parents = [] } = relatedData ?? {};
+  const parentId = useWatch({ control, name: "parentId" });
+  const gradeId = useWatch({ control, name: "gradeId" });
+  const classId = useWatch({ control, name: "classId" });
+
+  useEffect(() => {
+    if (!isRelationSearchOpen) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const panel = document.querySelector<HTMLElement>(".modal-panel-animate");
+      const openInput = panel?.querySelector<HTMLInputElement>(
+        'input[role="combobox"][aria-expanded="true"]',
+      );
+      if (!panel || !openInput) return;
+
+      const panelBounds = panel.getBoundingClientRect();
+      const inputBounds = openInput.getBoundingClientRect();
+      const availableBelow = panelBounds.bottom - inputBounds.bottom;
+      const neededSpace = 184 - availableBelow;
+      if (neededSpace > 0) {
+        panel.scrollBy({ top: neededSpace + 12, behavior: "smooth" });
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [isRelationSearchOpen]);
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={onSubmit}>
+    <form className="flex flex-col gap-5 pb-6" onSubmit={onSubmit}>
       <FormHeader
         type={type}
         title={type === "create" ? "Tambah Siswa Baru" : "Perbarui Data Siswa"}
@@ -331,79 +357,86 @@ const StudentForm = ({
 
       <FormSection
         title="Akademik & Orang Tua / Wali"
-        description="Hubungkan siswa dengan ID wali murid serta kelas yang masih memiliki kuota."
+        description="Pilih wali dari daftar dan hubungkan siswa dengan kelas yang masih memiliki kuota."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <InputField
-            label="ID Orang Tua / Wali"
-            name="parentId"
-            defaultValue={data?.parentId}
-            register={register}
-            error={errors.parentId}
-            inputProps={{ placeholder: "Contoh: parentId1" }}
+          <SearchableSelectField
+            label="Orang tua / wali"
+            value={parentId ?? ""}
+            placeholder="Pilih orang tua / wali"
+            searchPlaceholder="Cari nama, ID, username, email, telepon..."
+            options={parents.map((parent: {
+              id: string;
+              name: string;
+              surname: string;
+              username: string;
+              email?: string | null;
+              phone?: string | null;
+            }) => ({
+              value: parent.id,
+              label: `${parent.name} ${parent.surname}`,
+              description: [
+                `ID: ${parent.id}`,
+                `@${parent.username}`,
+                parent.email,
+                parent.phone,
+              ].filter(Boolean).join(" · "),
+            }))}
+            onChange={(value) =>
+              setValue("parentId", value, {
+                shouldDirty: true,
+                shouldTouch: true,
+                shouldValidate: true,
+              })
+            }
+            onOpenChange={setIsRelationSearchOpen}
+            error={errors.parentId?.message}
           />
 
-          <div className="flex flex-col gap-1.5 w-full">
-            <label htmlFor={gradeSelectId} className={fieldLabelClass}>
-              Tingkat kelas
-            </label>
-            <div className="relative">
-              <select
-                id={gradeSelectId}
-                aria-invalid={Boolean(errors.gradeId?.message) || undefined}
-                className={fieldSelectClass}
-                {...register("gradeId")}
-                defaultValue={data?.gradeId ?? ""}
-              >
-                <option value="" disabled>
-                  Pilih tingkat
-                </option>
-                {grades.map((grade: { id: number; level: number }) => (
-                  <option value={grade.id} key={grade.id}>
-                    Tingkat {grade.level}
-                  </option>
-                ))}
-              </select>
-              <SelectChevron />
-            </div>
-            <ErrorText message={errors.gradeId?.message?.toString()} />
-          </div>
+          <SearchableSelectField
+            label="Tingkat kelas"
+            value={gradeId === undefined ? "" : String(gradeId)}
+            placeholder="Pilih tingkat"
+            options={grades.map((grade: { id: number; level: number }) => ({
+              value: String(grade.id),
+              label: `Tingkat ${grade.level}`,
+            }))}
+            onChange={(value) => setValue("gradeId", Number(value), {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            onOpenChange={setIsRelationSearchOpen}
+            error={errors.gradeId?.message?.toString()}
+          />
 
-          <div className="flex flex-col gap-1.5 w-full">
-            <label htmlFor={classSelectId} className={fieldLabelClass}>
-              Rombongan kelas
-            </label>
-            <div className="relative">
-              <select
-                id={classSelectId}
-                aria-invalid={Boolean(errors.classId?.message) || undefined}
-                className={fieldSelectClass}
-                {...register("classId")}
-                defaultValue={data?.classId ?? ""}
-              >
-                <option value="" disabled>
-                  Pilih kelas
-                </option>
-                {classes.map(
-                  (classItem: {
-                    id: number;
-                    name: string;
-                    capacity: number;
-                    _count: { students: number };
-                  }) => (
-                    <option value={classItem.id} key={classItem.id}>
-                      {classItem.name} ({classItem._count.students}/
-                      {classItem.capacity} siswa)
-                    </option>
-                  ),
-                )}
-              </select>
-              <SelectChevron />
-            </div>
-            <ErrorText message={errors.classId?.message?.toString()} />
-          </div>
+          <SearchableSelectField
+            label="Rombongan kelas"
+            value={classId === undefined ? "" : String(classId)}
+            placeholder="Pilih kelas"
+            searchPlaceholder="Cari nama kelas..."
+            options={classes.map((classItem: {
+              id: number;
+              name: string;
+              capacity: number;
+              _count: { students: number };
+            }) => ({
+              value: String(classItem.id),
+              label: classItem.name,
+              description: `${classItem._count.students}/${classItem.capacity} siswa`,
+            }))}
+            onChange={(value) => setValue("classId", Number(value), {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            onOpenChange={setIsRelationSearchOpen}
+            error={errors.classId?.message?.toString()}
+          />
         </div>
       </FormSection>
+
+      {isRelationSearchOpen && <div aria-hidden="true" className="h-44 shrink-0" />}
 
       <FormFooter
         type={type}

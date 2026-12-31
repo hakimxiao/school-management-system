@@ -4,17 +4,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import SubjectIcon from "@/components/SubjectIcon";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { SearchableSelectField } from "./SelectAndTextareaFields";
 import { z } from "zod";
 import InputField from "../InputField";
 import {
-  ErrorText,
-  fieldLabelClass,
-  fieldSelectClass,
   formatDateTimeLocalInput,
   FormFooter,
   FormHeader,
   FormSection,
-  SelectChevron,
 } from "./form-utils";
 
 type AssignmentFormData = {
@@ -90,6 +87,7 @@ const AssignmentForm = ({
     register,
     handleSubmit,
     reset,
+    setValue,
     control,
     formState: { errors },
   } = useForm<Inputs>({
@@ -143,35 +141,29 @@ const AssignmentForm = ({
             error={errors.title}
             inputProps={{ placeholder: "Contoh: Tugas Matematika - Latihan 1" }}
           />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="assignment-lesson" className={fieldLabelClass}>
-              Jadwal pelajaran
-            </label>
-            <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
                 <SubjectIcon name={selectedLesson?.subject.name ?? data?.lesson?.subject?.name} size={32} />
               </span>
-              <div className="relative min-w-0 flex-1">
-                <select
-                  id="assignment-lesson"
-                  className={fieldSelectClass}
-                  aria-invalid={Boolean(errors.lessonId?.message) || undefined}
-                  {...register("lessonId")}
-                >
-                  <option value="" disabled>Pilih jadwal pelajaran</option>
-                  {lessons.map((lesson) => (
-                    <option key={lesson.id} value={lesson.id}>
-                      {lesson.subject.name} · {lesson.name} · {lesson.class.name}
-                    </option>
-                  ))}
-                </select>
-                <SelectChevron />
-              </div>
-            </div>
-            <ErrorText message={errors.lessonId?.message} />
-            {lessonSummary && !errors.lessonId && (
-              <p className="text-[11px] leading-relaxed text-slate-400">Saat ini: {lessonSummary}</p>
-            )}
+            <SearchableSelectField
+              label="Jadwal pelajaran"
+              value={selectedLessonId}
+              placeholder="Pilih jadwal pelajaran"
+              searchPlaceholder="Cari mapel, jadwal, atau kelas..."
+              options={lessons.map((lesson) => ({
+                value: String(lesson.id),
+                label: `${lesson.subject.name} · ${lesson.name}`,
+                description: `Kelas ${lesson.class.name}`,
+              }))}
+              onChange={(value) => setValue("lessonId", value, {
+                shouldDirty: true,
+                shouldTouch: true,
+                shouldValidate: true,
+              })}
+              error={errors.lessonId?.message}
+              helperText={lessonSummary ? `Saat ini: ${lessonSummary}` : undefined}
+              className="min-w-0 flex-1"
+            />
           </div>
         </div>
       </FormSection>

@@ -3,8 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
+import {
+  SearchableSelectField,
+} from "./SelectAndTextareaFields";
 import { FormFooter, FormHeader, FormSection } from "./form-utils";
 
 type ResultFormData = {
@@ -71,15 +75,19 @@ const ResultForm = ({
   type,
   data,
   setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
   data?: ResultFormData;
   setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: any;
 }) => {
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    control,
     formState: { errors },
   } = useForm<Inputs>({
     resolver: zodResolver(schema),
@@ -93,6 +101,10 @@ const ResultForm = ({
   const studentName = data?.student
     ? `${data.student.name} ${data.student.surname}`
     : undefined;
+  const { students = [], exams = [], assignments = [] } = relatedData ?? {};
+  const studentId = useWatch({ control, name: "studentId" });
+  const examId = useWatch({ control, name: "examId" });
+  const assignmentId = useWatch({ control, name: "assignmentId" });
 
   const onSubmit = handleSubmit((formValues) => {
     console.log({
@@ -122,15 +134,28 @@ const ResultForm = ({
         description="Masukkan ID siswa beserta perolehan skor dalam skala 0 hingga 100."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField
-            label="ID Siswa"
-            name="studentId"
-            register={register}
-            error={errors.studentId}
-            helperText={
-              studentName ? `Siswa saat ini: ${studentName}` : undefined
-            }
-            inputProps={{ placeholder: "Contoh: student1" }}
+          <SearchableSelectField
+            label="Siswa"
+            value={studentId}
+            placeholder="Pilih siswa"
+            searchPlaceholder="Cari nama atau username siswa..."
+            options={students.map((student: {
+              id: string;
+              name: string;
+              surname: string;
+              username: string;
+            }) => ({
+              value: student.id,
+              label: `${student.name} ${student.surname}`,
+              description: `@${student.username}`,
+            }))}
+            onChange={(value) => setValue("studentId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            helperText={studentName ? `Siswa saat ini: ${studentName}` : undefined}
+            error={errors.studentId?.message}
           />
           <InputField
             label="Skor nilai (0 - 100)"
@@ -148,31 +173,49 @@ const ResultForm = ({
         description="Isi salah satu antara ID ujian atau ID tugas yang dinilai."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField
-            label="ID Ujian (opsional)"
-            name="examId"
-            type="number"
-            register={register}
-            error={errors.examId}
-            helperText={
-              data?.exam?.title
-                ? `Ujian: ${data.exam.title}`
-                : "Isi bila merupakan nilai ujian"
-            }
-            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          <SearchableSelectField
+            label="Ujian (opsional)"
+            value={examId}
+            placeholder="Pilih ujian"
+            searchPlaceholder="Cari judul, mapel, atau kelas..."
+            emptyLabel="Bukan nilai ujian"
+            options={exams.map((exam: {
+              id: number;
+              title: string;
+              lesson: { subject: { name: string }; class: { name: string } };
+            }) => ({
+              value: String(exam.id),
+              label: exam.title,
+              description: `${exam.lesson.subject.name} · Kelas ${exam.lesson.class.name}`,
+            }))}
+            onChange={(value) => {
+              setValue("examId", value, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
+              if (value) setValue("assignmentId", "", { shouldDirty: true, shouldValidate: true });
+            }}
+            helperText={data?.exam?.title ? `Ujian saat ini: ${data.exam.title}` : undefined}
+            error={errors.examId?.message}
           />
-          <InputField
-            label="ID Tugas (opsional)"
-            name="assignmentId"
-            type="number"
-            register={register}
-            error={errors.assignmentId}
-            helperText={
-              data?.assignment?.title
-                ? `Tugas: ${data.assignment.title}`
-                : "Isi bila merupakan nilai tugas"
-            }
-            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          <SearchableSelectField
+            label="Tugas (opsional)"
+            value={assignmentId}
+            placeholder="Pilih tugas"
+            searchPlaceholder="Cari judul, mapel, atau kelas..."
+            emptyLabel="Bukan nilai tugas"
+            options={assignments.map((assignment: {
+              id: number;
+              title: string;
+              lesson: { subject: { name: string }; class: { name: string } };
+            }) => ({
+              value: String(assignment.id),
+              label: assignment.title,
+              description: `${assignment.lesson.subject.name} · Kelas ${assignment.lesson.class.name}`,
+            }))}
+            onChange={(value) => {
+              setValue("assignmentId", value, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
+              if (value) setValue("examId", "", { shouldDirty: true, shouldValidate: true });
+            }}
+            helperText={data?.assignment?.title ? `Tugas saat ini: ${data.assignment.title}` : undefined}
+            error={errors.assignmentId?.message}
           />
         </div>
       </FormSection>

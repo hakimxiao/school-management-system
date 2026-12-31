@@ -12,7 +12,8 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
+import { SearchableSelectField } from "./SelectAndTextareaFields";
 import InputField from "../InputField";
 import {
   ErrorText,
@@ -37,12 +38,13 @@ const ClassForm = ({
   setOpen?: Dispatch<SetStateAction<boolean>>;
   relatedData?: any;
 }) => {
-  const supervisorSelectId = useId();
   const gradeSelectId = useId();
 
   const {
     register,
     handleSubmit,
+    setValue,
+    control,
     formState: { errors },
   } = useForm<ClassSchema>({
     resolver: zodResolver(classSchema),
@@ -94,6 +96,7 @@ const ClassForm = ({
   }, [state, router, setOpen, type]);
 
   const { teachers = [], grades = [] } = relatedData ?? {};
+  const supervisorId = useWatch({ control, name: "supervisorId" });
 
   return (
     <form className="flex flex-col gap-5" onSubmit={onSubmit}>
@@ -176,33 +179,27 @@ const ClassForm = ({
             <ErrorText message={errors.gradeId?.message?.toString()} />
           </div>
 
-          <div className="flex flex-col gap-1.5 w-full">
-            <label htmlFor={supervisorSelectId} className={fieldLabelClass}>
-              Wali kelas (opsional)
-            </label>
-            <div className="relative">
-              <select
-                id={supervisorSelectId}
-                aria-invalid={
-                  Boolean(errors.supervisorId?.message) || undefined
-                }
-                className={fieldSelectClass}
-                {...register("supervisorId")}
-                defaultValue={data?.supervisorId ?? ""}
-              >
-                <option value="">— Belum ditentukan —</option>
-                {teachers.map(
-                  (teacher: { id: string; name: string; surname: string }) => (
-                    <option value={teacher.id} key={teacher.id}>
-                      {teacher.name + " " + teacher.surname}
-                    </option>
-                  ),
-                )}
-              </select>
-              <SelectChevron />
-            </div>
-            <ErrorText message={errors.supervisorId?.message?.toString()} />
-          </div>
+          <SearchableSelectField
+            label="Wali kelas (opsional)"
+            value={supervisorId ?? ""}
+            placeholder="Pilih wali kelas"
+            searchPlaceholder="Cari nama guru..."
+            emptyLabel="Belum ditentukan"
+            options={teachers.map((teacher: {
+              id: string;
+              name: string;
+              surname: string;
+            }) => ({
+              value: teacher.id,
+              label: `${teacher.name} ${teacher.surname}`,
+            }))}
+            onChange={(value) => setValue("supervisorId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            error={errors.supervisorId?.message?.toString()}
+          />
         </div>
       </FormSection>
 

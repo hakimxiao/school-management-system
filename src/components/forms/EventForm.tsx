@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
 import {
@@ -11,7 +11,7 @@ import {
   FormHeader,
   FormSection,
 } from "./form-utils";
-import { TextareaField } from "./SelectAndTextareaFields";
+import { SearchableSelectField, TextareaField } from "./SelectAndTextareaFields";
 
 type EventFormData = {
   id?: number;
@@ -70,15 +70,19 @@ const EventForm = ({
   type,
   data,
   setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
   data?: EventFormData;
   setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: { classes?: Array<{ id: number; name: string }> };
 }) => {
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    control,
     formState: { errors },
   } = useForm<Inputs>({
     resolver: zodResolver(schema),
@@ -100,6 +104,8 @@ const EventForm = ({
       classId: formValues.classId ? Number(formValues.classId) : null,
     });
   });
+  const classes = relatedData?.classes ?? [];
+  const classId = useWatch({ control, name: "classId" });
 
   return (
     <form className="flex flex-col gap-5" onSubmit={onSubmit}>
@@ -113,7 +119,7 @@ const EventForm = ({
 
       <FormSection
         title="Informasi Kegiatan"
-        description="Kosongkan ID Kelas bila agenda ditujukan bagi seluruh warga sekolah."
+        description="Pilih kelas tertentu atau biarkan agenda ditujukan bagi seluruh warga sekolah."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <InputField
@@ -123,18 +129,23 @@ const EventForm = ({
             error={errors.title}
             inputProps={{ placeholder: "Contoh: Pekan Literasi Sekolah" }}
           />
-          <InputField
-            label="ID Kelas (opsional)"
-            name="classId"
-            type="number"
-            register={register}
-            error={errors.classId}
-            helperText={
-              data?.class?.name
-                ? `Saat ini: ${data.class.name}. Kosongkan untuk semua kelas.`
-                : "Kosongkan untuk semua kelas"
-            }
-            inputProps={{ min: 1, placeholder: "Semua kelas" }}
+          <SearchableSelectField
+            label="Kelas tujuan (opsional)"
+            value={classId}
+            placeholder="Semua kelas"
+            searchPlaceholder="Cari kelas..."
+            emptyLabel="Semua kelas"
+            options={classes.map((classItem) => ({
+              value: String(classItem.id),
+              label: classItem.name,
+            }))}
+            onChange={(value) => setValue("classId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            helperText={data?.class?.name ? `Saat ini: ${data.class.name}` : undefined}
+            error={errors.classId?.message}
           />
           <InputField
             label="Waktu mulai"

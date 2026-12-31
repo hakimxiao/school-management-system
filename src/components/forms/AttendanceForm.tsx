@@ -2,9 +2,10 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
+import { SearchableSelectField } from "./SelectAndTextareaFields";
 import {
   formatDateInput,
   FormFooter,
@@ -51,15 +52,19 @@ const AttendanceForm = ({
   type,
   data,
   setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
   data?: AttendanceFormData;
   setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: any;
 }) => {
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    control,
     formState: { errors },
   } = useForm<Inputs>({
     resolver: zodResolver(schema),
@@ -80,6 +85,10 @@ const AttendanceForm = ({
       lessonId: Number(formValues.lessonId),
     });
   });
+
+  const { students = [], lessons = [] } = relatedData ?? {};
+  const studentId = useWatch({ control, name: "studentId" });
+  const lessonId = useWatch({ control, name: "lessonId" });
 
   return (
     <form className="flex flex-col gap-5" onSubmit={onSubmit}>
@@ -115,20 +124,49 @@ const AttendanceForm = ({
               { value: "false", label: "Tidak hadir" },
             ]}
           />
-          <InputField
-            label="ID Siswa"
-            name="studentId"
-            register={register}
-            error={errors.studentId}
-            inputProps={{ placeholder: "Contoh: student1" }}
+          <SearchableSelectField
+            label="Siswa"
+            value={studentId}
+            placeholder="Pilih siswa"
+            searchPlaceholder="Cari nama atau username siswa..."
+            options={students.map((student: {
+              id: string;
+              name: string;
+              surname: string;
+              username: string;
+            }) => ({
+              value: student.id,
+              label: `${student.name} ${student.surname}`,
+              description: `@${student.username}`,
+            }))}
+            onChange={(value) => setValue("studentId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            error={errors.studentId?.message}
           />
-          <InputField
-            label="ID Jadwal Pelajaran"
-            name="lessonId"
-            type="number"
-            register={register}
-            error={errors.lessonId}
-            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
+          <SearchableSelectField
+            label="Jadwal pelajaran"
+            value={lessonId}
+            placeholder="Pilih jadwal pelajaran"
+            searchPlaceholder="Cari mapel, jadwal, atau kelas..."
+            options={lessons.map((lesson: {
+              id: number;
+              name: string;
+              subject: { name: string };
+              class: { name: string };
+            }) => ({
+              value: String(lesson.id),
+              label: `${lesson.subject.name} · ${lesson.name}`,
+              description: `Kelas ${lesson.class.name}`,
+            }))}
+            onChange={(value) => setValue("lessonId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            error={errors.lessonId?.message}
           />
         </div>
       </FormSection>

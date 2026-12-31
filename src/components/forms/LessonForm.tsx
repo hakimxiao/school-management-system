@@ -1,23 +1,19 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useId, type Dispatch, type SetStateAction } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
 import SubjectIcon from "@/components/SubjectIcon";
 import {
   dayOptions,
-  ErrorText,
-  fieldLabelClass,
-  fieldSelectClass,
   formatDateTimeLocalInput,
   FormFooter,
   FormHeader,
   FormSection,
-  SelectChevron,
 } from "./form-utils";
-import { SelectField } from "./SelectAndTextareaFields";
+import { SearchableSelectField, SelectField } from "./SelectAndTextareaFields";
 
 type LessonDay = "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY";
 
@@ -109,13 +105,11 @@ const LessonForm = ({
   setOpen?: Dispatch<SetStateAction<boolean>>;
   relatedData?: LessonRelatedData;
 }) => {
-  const subjectSelectId = useId();
-  const classSelectId = useId();
-  const teacherSelectId = useId();
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     control,
     formState: { errors },
   } = useForm<Inputs>({
@@ -134,6 +128,8 @@ const LessonForm = ({
   const classes = relatedData?.classes ?? [];
   const teachers = relatedData?.teachers ?? [];
   const selectedSubjectId = useWatch({ control, name: "subjectId" });
+  const selectedClassId = useWatch({ control, name: "classId" });
+  const selectedTeacherId = useWatch({ control, name: "teacherId" });
   const selectedSubject = subjects.find(
     (subject) => String(subject.id) === selectedSubjectId,
   );
@@ -202,77 +198,63 @@ const LessonForm = ({
 
       <FormSection
         title="Relasi Pengajaran"
-        description="Hubungkan jadwal ini dengan ID mata pelajaran, kelas, dan guru pengajar."
+        description="Hubungkan jadwal ini dengan mata pelajaran, kelas, dan guru pengajar."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={subjectSelectId} className={fieldLabelClass}>
-              Mata pelajaran
-            </label>
-            <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
                 <SubjectIcon name={selectedSubject?.name ?? data?.subject?.name} size={32} />
               </span>
-              <div className="relative min-w-0 flex-1">
-                <select
-                  id={subjectSelectId}
-                  className={fieldSelectClass}
-                  aria-invalid={Boolean(errors.subjectId?.message) || undefined}
-                  {...register("subjectId")}
-                >
-                  <option value="" disabled>Pilih mata pelajaran</option>
-                  {subjects.map((subject) => (
-                    <option key={subject.id} value={subject.id}>{subject.name}</option>
-                  ))}
-                </select>
-                <SelectChevron />
-              </div>
-            </div>
-            <ErrorText message={errors.subjectId?.message} />
+            <SearchableSelectField
+              label="Mata pelajaran"
+              value={selectedSubjectId}
+              placeholder="Pilih mata pelajaran"
+              options={subjects.map((subject) => ({
+                value: String(subject.id),
+                label: subject.name,
+              }))}
+              onChange={(value) => setValue("subjectId", value, {
+                shouldDirty: true,
+                shouldTouch: true,
+                shouldValidate: true,
+              })}
+              error={errors.subjectId?.message}
+              className="min-w-0 flex-1"
+            />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={classSelectId} className={fieldLabelClass}>Kelas</label>
-            <div className="relative">
-              <select
-                id={classSelectId}
-                className={fieldSelectClass}
-                aria-invalid={Boolean(errors.classId?.message) || undefined}
-                {...register("classId")}
-              >
-                <option value="" disabled>Pilih kelas</option>
-                {classes.map((classItem) => (
-                  <option key={classItem.id} value={classItem.id}>{classItem.name}</option>
-                ))}
-              </select>
-              <SelectChevron />
-            </div>
-            <ErrorText message={errors.classId?.message} />
-          </div>
+          <SearchableSelectField
+            label="Kelas"
+            value={selectedClassId}
+            placeholder="Pilih kelas"
+            options={classes.map((classItem) => ({
+              value: String(classItem.id),
+              label: classItem.name,
+            }))}
+            onChange={(value) => setValue("classId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            error={errors.classId?.message}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={teacherSelectId} className={fieldLabelClass}>Guru pengajar</label>
-            <div className="relative">
-              <select
-                id={teacherSelectId}
-                className={fieldSelectClass}
-                aria-invalid={Boolean(errors.teacherId?.message) || undefined}
-                {...register("teacherId")}
-              >
-                <option value="" disabled>Pilih guru pengajar</option>
-                {teachers.map((teacher) => (
-                  <option key={teacher.id} value={teacher.id}>
-                    {teacher.name} {teacher.surname}
-                  </option>
-                ))}
-              </select>
-              <SelectChevron />
-            </div>
-            <ErrorText message={errors.teacherId?.message} />
-            {teacherName && !errors.teacherId && (
-              <p className="text-[11px] leading-relaxed text-slate-400">Saat ini: {teacherName}</p>
-            )}
-          </div>
+          <SearchableSelectField
+            label="Guru pengajar"
+            value={selectedTeacherId}
+            placeholder="Pilih guru pengajar"
+            options={teachers.map((teacher) => ({
+              value: teacher.id,
+              label: `${teacher.name} ${teacher.surname}`,
+            }))}
+            onChange={(value) => setValue("teacherId", value, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })}
+            helperText={teacherName ? `Saat ini: ${teacherName}` : undefined}
+            error={errors.teacherId?.message}
+          />
         </div>
       </FormSection>
 

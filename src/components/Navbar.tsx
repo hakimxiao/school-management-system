@@ -2,6 +2,7 @@ import { APP_CONFIG, ROLE_CONFIG } from "@/lib/app-config";
 import type { UserRole } from "@/lib/route-access";
 import { getRoleAvatarFallback } from "@/lib/profile-avatar";
 import { UserButton } from "@clerk/nextjs";
+import PortalGuideButton from "@/components/PortalGuideButton";
 import { currentUser } from "@clerk/nextjs/server";
 import Image from "next/image";
 import Link from "next/link";
@@ -93,6 +94,8 @@ const Navbar = async ({ role }: { role: UserRole }) => {
             className="opacity-80"
           />
         </Link>
+
+        <PortalGuideButton />
 
         <Link
           href="/list/announcements"

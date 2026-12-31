@@ -9,23 +9,19 @@ import {
   startTransition,
   useActionState,
   useEffect,
-  useId,
   type Dispatch,
   type SetStateAction,
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { SearchableSelectField } from "./SelectAndTextareaFields";
 import InputField from "../InputField";
 import {
-  ErrorText,
-  fieldLabelClass,
-  fieldSelectClass,
   formatDateTimeLocalInput,
   FormErrorBanner,
   FormFooter,
   FormHeader,
   FormSection,
   notifyToast,
-  SelectChevron,
 } from "./form-utils";
 
 const ExamForm = ({
@@ -39,11 +35,10 @@ const ExamForm = ({
   setOpen?: Dispatch<SetStateAction<boolean>>;
   relatedData?: any;
 }) => {
-  const lessonSelectId = useId();
-
   const {
     register,
     handleSubmit,
+    setValue,
     control,
     formState: { errors },
   } = useForm<ExamSchema>({
@@ -120,35 +115,33 @@ const ExamForm = ({
             inputProps={{ placeholder: "Contoh: Penilaian Tengah Semester" }}
           />
 
-          <div className="flex flex-col gap-1.5 w-full">
-            <label htmlFor={lessonSelectId} className={fieldLabelClass}>
-              Jadwal pelajaran
-            </label>
-            <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
                 <SubjectIcon name={selectedLesson?.subject?.name} size={32} />
               </span>
-              <div className="relative min-w-0 flex-1">
-              <select
-                id={lessonSelectId}
-                aria-invalid={Boolean(errors.lessonId?.message) || undefined}
-                className={fieldSelectClass}
-                {...register("lessonId")}
-                defaultValue={data?.lessonId ?? ""}
-              >
-                <option value="" disabled>
-                  Pilih jadwal pelajaran
-                </option>
-                {lessons.map((lesson: { id: number; name: string; subject: { name: string }; class: { name: string } }) => (
-                  <option value={lesson.id} key={lesson.id}>
-                    {lesson.subject.name} · {lesson.name} · {lesson.class.name}
-                  </option>
-                ))}
-              </select>
-              <SelectChevron />
-              </div>
-            </div>
-            <ErrorText message={errors.lessonId?.message?.toString()} />
+            <SearchableSelectField
+              label="Jadwal pelajaran"
+              value={selectedLessonId ? String(selectedLessonId) : ""}
+              placeholder="Pilih jadwal pelajaran"
+              searchPlaceholder="Cari mapel, jadwal, atau kelas..."
+              options={lessons.map((lesson: {
+                id: number;
+                name: string;
+                subject: { name: string };
+                class: { name: string };
+              }) => ({
+                value: String(lesson.id),
+                label: `${lesson.subject.name} · ${lesson.name}`,
+                description: `Kelas ${lesson.class.name}`,
+              }))}
+              onChange={(value) => setValue("lessonId", Number(value), {
+                shouldDirty: true,
+                shouldTouch: true,
+                shouldValidate: true,
+              })}
+              error={errors.lessonId?.message}
+              className="min-w-0 flex-1"
+            />
           </div>
 
           {data?.id !== undefined && (
