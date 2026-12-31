@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { type CalendarEvent } from "@/lib/utils";
+import SubjectIcon from "@/components/SubjectIcon";
 
 moment.locale("id");
 
@@ -87,6 +88,23 @@ const BigCalendar = ({ data }: BigCalendarProps) => {
         view={view}
         onView={setView}
         culture="id"
+        components={{
+          event: ({ event }) => (
+            <div
+              className="flex h-full min-w-0 items-center gap-1 overflow-hidden"
+              title={event.subjectName ? `${event.subjectName} · ${event.title}` : event.title}
+            >
+              {event.subjectName && (
+                <SubjectIcon
+                  name={event.subjectName}
+                  size={20}
+                  className="rounded bg-white/90 p-0.5"
+                />
+              )}
+              <span className="truncate">{event.subjectName ?? event.title}</span>
+            </div>
+          ),
+        }}
         style={{ height: 650 }}
         min={new Date(1970, 0, 1, 7, 0, 0)}
         max={new Date(1970, 0, 1, 17, 0, 0)}

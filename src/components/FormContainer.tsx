@@ -40,6 +40,13 @@ const getGradesOptions = cache(async () =>
   }),
 );
 
+const getClassesOptions = cache(async () =>
+  prisma.class.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  }),
+);
+
 const getSubjectsOptions = cache(async () =>
   prisma.subject.findMany({
     select: { id: true, name: true },
@@ -57,7 +64,7 @@ const getClassesWithStudentCount = cache(async () =>
 const getLessonsOptions = cache(async (teacherId?: string) =>
   prisma.lesson.findMany({
     where: teacherId ? { teacherId } : undefined,
-    select: { id: true, name: true },
+    include: { subject: true, class: true },
     orderBy: { name: "asc" },
   }),
 );
@@ -100,7 +107,21 @@ const FormContainer = async ({ table, type, data, id }: FormContainerProps) => {
         relatedData = { classes: studentClasses, grades: studentGrades };
         break;
       }
-      case "exam": {
+      case "lesson": {
+        const [lessonSubjects, lessonClasses, lessonTeachers] = await Promise.all([
+          getSubjectsOptions(),
+          getClassesOptions(),
+          getTeachersOptions(),
+        ]);
+        relatedData = {
+          subjects: lessonSubjects,
+          classes: lessonClasses,
+          teachers: lessonTeachers,
+        };
+        break;
+      }
+      case "exam":
+      case "assignment": {
         const examLessons = await getLessonsOptions(
           role === "teacher" && userId ? userId : undefined,
         );

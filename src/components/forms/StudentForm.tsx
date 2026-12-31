@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createStudent, updateStudent, uploadProfileImage } from "@/lib/actions";
+import { createStudent, updateStudent } from "@/lib/actions";
 import {
   studentSchema,
   type StudentSchema,
@@ -49,7 +49,7 @@ const StudentForm = ({
   const classSelectId = useId();
 
   const [img, setImg] = useState<string | undefined>(data?.img ?? undefined);
-  const [imageFile, setImageFile] = useState<File>();
+  const [imageUploading, setImageUploading] = useState(false);
 
   const defaultBirthday = data?.birthday
     ? new Date(data.birthday).toISOString().split("T")[0]
@@ -97,16 +97,8 @@ const StudentForm = ({
       return;
     }
 
-    try {
-      const imageUrl = imageFile ? await uploadProfileImage(imageFile) : img;
-      if (imageFile) {
-        setImg(imageUrl);
-        setImageFile(undefined);
-      }
-      startTransition(() => formAction({ ...formData, img: imageUrl }));
-    } catch (error) {
-      notifyToast("error", "Foto gagal diunggah", error instanceof Error ? error.message : "Silakan coba lagi.");
-    }
+    if (imageUploading) return;
+    startTransition(() => formAction({ ...formData, img }));
   });
 
   const router = useRouter();
@@ -297,11 +289,9 @@ const StudentForm = ({
           </div>
 
           <AvatarUploadField
-            currentImg={data?.img}
-            onFileChange={(file) => {
-              setImageFile(file);
-              if (!file) setImg(data?.img ?? undefined);
-            }}
+            currentImg={img}
+            onImageChange={setImg}
+            onUploadingChange={setImageUploading}
           />
 
           <InputField
@@ -408,7 +398,7 @@ const StudentForm = ({
 
       <FormFooter
         type={type}
-        isPending={isPending}
+        isPending={isPending || imageUploading}
         onCancel={setOpen ? () => setOpen(false) : undefined}
         createLabel="Tambah Siswa"
         updateLabel="Simpan Perubahan"

@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import { CldImage } from "next-cloudinary";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import type { FieldError } from "react-hook-form";
 import { toast } from "react-toastify";
+import { uploadProfileImageToCloudinary } from "@/lib/cloudinary-upload";
 
 export const fieldInputClass =
   "w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm shadow-slate-900/[0.02] transition-all duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/12 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 aria-[invalid=true]:border-rose-400 aria-[invalid=true]:bg-rose-50/30 aria-[invalid=true]:focus:border-rose-500 aria-[invalid=true]:focus:ring-rose-500/15";
@@ -72,13 +74,7 @@ export const dayOptions = [
 
 export const gradeOptions = [1, 2, 3, 4, 5, 6] as const;
 
-export function ErrorText({
-  id,
-  message,
-}: {
-  id?: string;
-  message?: string;
-}) {
+export function ErrorText({ id, message }: { id?: string; message?: string }) {
   if (!message) return null;
   return (
     <p id={id} className={fieldErrorClass}>
@@ -105,11 +101,7 @@ export function SelectChevron() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400"
     >
-      <svg
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        className="size-4"
-      >
+      <svg viewBox="0 0 20 20" fill="currentColor" className="size-4">
         <path
           fillRule="evenodd"
           d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
@@ -307,11 +299,7 @@ export function FormFooter({
         </button>
       )}
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className={submitButtonClass}
-      >
+      <button type="submit" disabled={isPending} className={submitButtonClass}>
         {isPending ? (
           <>
             <svg
@@ -362,6 +350,7 @@ export type MultiSelectOption = {
   value: string;
   label: string;
   sublabel?: string;
+  iconSrc?: string;
 };
 
 export function MultiSelectChips({
@@ -498,15 +487,28 @@ export function MultiSelectChips({
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold transition-colors ${
-                        isSelected
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-600 group-hover:bg-slate-200/80"
-                      }`}
-                    >
-                      {getInitials(option.label)}
-                    </span>
+                    {option.iconSrc ? (
+                      <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-slate-200/80">
+                        <Image
+                          src={option.iconSrc}
+                          alt=""
+                          aria-hidden="true"
+                          width={28}
+                          height={28}
+                          className="size-7 object-contain"
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        className={`flex size-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold transition-colors ${
+                          isSelected
+                            ? "bg-indigo-600 text-white"
+                            : "bg-slate-100 text-slate-600 group-hover:bg-slate-200/80"
+                        }`}
+                      >
+                        {getInitials(option.label)}
+                      </span>
+                    )}
                     <span className="truncate text-xs font-medium">
                       {option.label}
                     </span>
@@ -552,12 +554,14 @@ export function MultiSelectChips({
 export function AvatarUploadField({
   label = "Foto profil (opsional)",
   currentImg,
-  onFileChange,
+  onImageChange,
+  onUploadingChange,
   className = "",
 }: {
   label?: string;
   currentImg?: string | null;
-  onFileChange?: (file: File | undefined) => void;
+  onImageChange?: (url: string | undefined) => void;
+  onUploadingChange?: (isUploading: boolean) => void;
   className?: string;
 }) {
   const fileInputId = useId();
@@ -565,8 +569,22 @@ export function AvatarUploadField({
     name: string;
     previewUrl: string;
   } | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>();
+  const [isUploading, setIsUploading] = useState(false);
 
-  const displayImage = selectedFile?.previewUrl ?? currentImg ?? null;
+  const displayImage = previewUrl ?? currentImg ?? null;
+  const isCloudinaryImage = displayImage?.includes("res.cloudinary.com/");
+
+  const setUploading = (value: boolean) => {
+    setIsUploading(value);
+    onUploadingChange?.(value);
+  };
+
+  const clearPreview = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(undefined);
+    setSelectedFile(null);
+  };
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
@@ -574,13 +592,25 @@ export function AvatarUploadField({
       <div className="flex items-center gap-3.5 rounded-xl border border-dashed border-slate-300 bg-white px-3.5 py-2.5 transition-colors hover:border-indigo-400 hover:bg-indigo-50/25">
         <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 ring-2 ring-white shadow-sm">
           {displayImage ? (
-            <Image
-              src={displayImage}
-              alt="Pratinjau foto profil"
-              fill
-              unoptimized
-              className="object-cover"
-            />
+            isCloudinaryImage ? (
+              <CldImage
+                src={displayImage}
+                alt="Pratinjau foto profil"
+                width={44}
+                height={44}
+                crop="fill"
+                gravity="face"
+                className="size-full object-cover"
+              />
+            ) : (
+              <Image
+                src={displayImage}
+                alt="Pratinjau foto profil"
+                fill
+                unoptimized
+                className="object-cover"
+              />
+            )
           ) : (
             <svg
               aria-hidden="true"
@@ -612,16 +642,22 @@ export function AvatarUploadField({
                 height={14}
                 className="opacity-80"
               />
-              <span>{displayImage ? "Ganti foto" : "Pilih foto"}</span>
+              <span>
+                {isUploading
+                  ? "Mengunggah..."
+                  : displayImage
+                    ? "Ganti foto"
+                    : "Pilih foto"}
+              </span>
             </label>
 
             {selectedFile && (
               <button
                 type="button"
+                disabled={isUploading}
                 onClick={() => {
-                  URL.revokeObjectURL(selectedFile.previewUrl);
-                  setSelectedFile(null);
-                  onFileChange?.(undefined);
+                  clearPreview();
+                  onImageChange?.(undefined);
                 }}
                 className="text-[11px] font-medium text-slate-400 hover:text-rose-600"
               >
@@ -630,33 +666,62 @@ export function AvatarUploadField({
             )}
           </div>
           <p className="truncate text-[11px] text-slate-400">
-            {selectedFile
-              ? selectedFile.name
-              : currentImg
-                ? "Foto tersimpan saat ini"
-                : "Format JPG, PNG, atau WebP"}
+            {isUploading
+              ? `Mengunggah ${selectedFile?.name ?? "foto"} ke Cloudinary...`
+              : selectedFile
+                ? selectedFile.name
+                : currentImg
+                  ? "Foto tersimpan saat ini"
+                  : "JPG|PNG|WebP"}
           </p>
         </div>
 
         <input
           id={fileInputId}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           className="hidden"
+          disabled={isUploading}
           onChange={(event) => {
             const file = event.target.files?.[0];
-            if (selectedFile) {
-              URL.revokeObjectURL(selectedFile.previewUrl);
+            if (!file) return;
+
+            if (
+              !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+              file.size === 0 ||
+              file.size > 5 * 1024 * 1024
+            ) {
+              toast.error(
+                "Pilih foto JPG, PNG, atau WebP berukuran maksimal 5 MB.",
+              );
+              event.target.value = "";
+              return;
             }
-            if (file) {
-              setSelectedFile({
-                name: file.name,
-                previewUrl: URL.createObjectURL(file),
-              });
-            } else {
-              setSelectedFile(null);
-            }
-            onFileChange?.(file);
+
+            const localPreview = URL.createObjectURL(file);
+            clearPreview();
+            setPreviewUrl(localPreview);
+            setSelectedFile({ name: file.name, previewUrl: localPreview });
+            setUploading(true);
+
+            void uploadProfileImageToCloudinary(file)
+              .then((url) => {
+                URL.revokeObjectURL(localPreview);
+                setPreviewUrl(undefined);
+                onImageChange?.(url);
+                toast.success("Foto berhasil diunggah ke Cloudinary.");
+              })
+              .catch((error: unknown) => {
+                URL.revokeObjectURL(localPreview);
+                setPreviewUrl(undefined);
+                setSelectedFile(null);
+                toast.error(
+                  error instanceof Error
+                    ? error.message
+                    : "Foto gagal diunggah ke Cloudinary.",
+                );
+              })
+              .finally(() => setUploading(false));
           }}
         />
       </div>

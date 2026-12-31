@@ -1,5 +1,6 @@
 import FormContainer from "@/components/FormContainer";
 import { ListPageHeader } from "@/components/ListPageHeader";
+import SubjectIcon from "@/components/SubjectIcon";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import prisma from "@/lib/prisma";
@@ -30,21 +31,8 @@ const renderRow = (item: SubjectListItem, role: UserRole) => (
   >
     <td className="px-4 py-3.5">
       <div className="flex items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/70">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            className="size-4.5"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M10 5.04167C8.69787 4.02777 6.97015 3.5 5.125 3.5C4.24844 3.5 3.39411 3.619 2.58333 3.8419V15.5919C3.39411 15.369 4.24844 15.25 5.125 15.25C6.97015 15.25 8.69787 15.7778 10 16.7917M10 5.04167C11.3021 4.02777 13.0298 3.5 14.875 3.5C15.7516 3.5 16.6059 3.619 17.4167 3.8419V15.5919C16.6059 15.369 15.7516 15.25 14.875 15.25C13.0298 15.25 11.3021 15.7778 10 16.7917M10 5.04167V16.7917"
-            />
-          </svg>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
+          <SubjectIcon name={item.name} size={32} />
         </span>
         <span className="font-semibold text-slate-900">{item.name}</span>
       </div>

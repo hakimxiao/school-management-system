@@ -2,6 +2,7 @@ type LessonDay = "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY";
 
 type LessonSchedule = {
   title: string;
+  subjectName?: string;
   day: LessonDay;
   start: Date;
   end: Date;
@@ -9,6 +10,7 @@ type LessonSchedule = {
 
 export type CalendarEvent = {
   title: string;
+  subjectName?: string;
   start: Date;
   end: Date;
 };
@@ -66,6 +68,7 @@ export const adjustScheduleToCurrentWeek = (
 
     return {
       title: lesson.title,
+      subjectName: lesson.subjectName,
       start: adjustedStartDate,
       end: adjustedEndDate,
     };

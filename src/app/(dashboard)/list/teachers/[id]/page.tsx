@@ -1,6 +1,7 @@
 import Announcements from "@/components/Announcements";
 import BigCalendarContainer from "@/components/BigCalendarContainer";
 import FormContainer from "@/components/FormContainer";
+import SubjectIcon from "@/components/SubjectIcon";
 import Performance from "@/components/Performance";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import prisma from "@/lib/prisma";
@@ -165,11 +166,23 @@ const SingleTeacherPage = async ({
                           @{teacher.username}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                        {teacher.subjects.length > 0
-                          ? `Pengampu ${teacher.subjects.map((subject) => subject.name).join(", ")}`
-                          : "Tenaga pendidik aktif di lingkungan akademik Widyaloka."}
-                      </p>
+                      {teacher.subjects.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {teacher.subjects.map((subject) => (
+                            <span
+                              key={subject.id}
+                              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200/70"
+                            >
+                              <SubjectIcon name={subject.name} size={20} />
+                              {subject.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                          Tenaga pendidik aktif di lingkungan akademik Widyaloka.
+                        </p>
+                      )}
                     </div>
 
                     {role === "admin" && (

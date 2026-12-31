@@ -1,5 +1,6 @@
 import FormModal from "@/components/FormModal";
 import { ListPageHeader } from "@/components/ListPageHeader";
+import SubjectIcon from "@/components/SubjectIcon";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import prisma from "@/lib/prisma";
@@ -48,13 +49,18 @@ const renderRow = (item: LessonListItem, role: UserRole) => (
     className="group transition-colors duration-150 hover:bg-indigo-50/40"
   >
     <td className="px-4 py-3.5">
-      <div className="flex flex-col gap-0.5">
-        <span className="font-semibold text-slate-900">
-          {item.subject.name}
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-100">
+          <SubjectIcon name={item.subject.name} size={28} />
         </span>
-        <span className="text-xs text-slate-500">
-          {item.name} • {dayLabels[item.day] ?? item.day}
-        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate font-semibold text-slate-900">
+            {item.subject.name}
+          </span>
+          <span className="truncate text-xs text-slate-500">
+            {item.name} • {dayLabels[item.day] ?? item.day}
+          </span>
+        </div>
       </div>
     </td>
     <td className="px-4 py-3.5">

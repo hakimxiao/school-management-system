@@ -1,5 +1,6 @@
 import FormContainer from "@/components/FormContainer";
 import { ListPageHeader, ViewDetailLink } from "@/components/ListPageHeader";
+import SubjectIcon from "@/components/SubjectIcon";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import Image from "next/image";
@@ -84,8 +85,9 @@ const renderRow = (item: TeacherListItem, role: UserRole) => {
             {item.subjects.map((s) => (
               <span
                 key={s.id}
-                className="inline-flex items-center rounded-full bg-indigo-50/85 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200/60"
+                className="inline-flex items-center gap-1 rounded-full bg-indigo-50/85 py-0.5 pl-1 pr-2.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200/60"
               >
+                <SubjectIcon name={s.name} size={20} />
                 {s.name}
               </span>
             ))}

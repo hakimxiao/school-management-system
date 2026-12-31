@@ -7,6 +7,7 @@ import {
   type SubjectSchema,
 } from "@/lib/formValidationSchemas";
 import { useRouter } from "next/navigation";
+import SubjectIcon from "@/components/SubjectIcon";
 import {
   startTransition,
   useActionState,
@@ -14,7 +15,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import InputField from "../InputField";
 import {
   FormErrorBanner,
@@ -49,6 +50,7 @@ const SubjectForm = ({
     register,
     handleSubmit,
     setValue,
+    control,
     formState: { errors },
   } = useForm<SubjectSchema>({
     resolver: zodResolver(subjectSchema),
@@ -107,6 +109,7 @@ const SubjectForm = ({
       label: `${teacher.name} ${teacher.surname}`,
     }),
   );
+  const subjectName = useWatch({ control, name: "name" });
 
   return (
     <form className="flex flex-col gap-5" onSubmit={onSubmit}>
@@ -132,14 +135,20 @@ const SubjectForm = ({
         title="Informasi Kurikulum"
         description="Gunakan nama resmi mata pelajaran sesuai struktur kurikulum sekolah."
       >
-        <InputField
-          label="Nama mata pelajaran"
-          name="name"
-          defaultValue={data?.name}
-          register={register}
-          error={errors?.name}
-          inputProps={{ placeholder: "Contoh: Matematika Peminatan" }}
-        />
+        <div className="flex items-end gap-3">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
+            <SubjectIcon name={subjectName} size={36} />
+          </div>
+          <InputField
+            label="Nama mata pelajaran"
+            name="name"
+            defaultValue={data?.name}
+            register={register}
+            error={errors?.name}
+            className="min-w-0 flex-1"
+            inputProps={{ placeholder: "Contoh: Matematika Peminatan" }}
+          />
+        </div>
 
         {data?.id !== undefined && (
           <InputField

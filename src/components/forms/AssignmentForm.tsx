@@ -1,15 +1,20 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import SubjectIcon from "@/components/SubjectIcon";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import InputField from "../InputField";
 import {
+  ErrorText,
+  fieldLabelClass,
+  fieldSelectClass,
   formatDateTimeLocalInput,
   FormFooter,
   FormHeader,
   FormSection,
+  SelectChevron,
 } from "./form-utils";
 
 type AssignmentFormData = {
@@ -54,6 +59,15 @@ const schema = z
 
 type Inputs = z.infer<typeof schema>;
 
+type AssignmentRelatedData = {
+  lessons?: Array<{
+    id: number;
+    name: string;
+    subject: { name: string };
+    class: { name: string };
+  }>;
+};
+
 const getDefaultValues = (data?: AssignmentFormData): Inputs => ({
   title: data?.title ?? "",
   lessonId: data?.lessonId !== undefined ? String(data.lessonId) : "",
@@ -65,15 +79,18 @@ const AssignmentForm = ({
   type,
   data,
   setOpen,
+  relatedData,
 }: {
   type: "create" | "update";
   data?: AssignmentFormData;
   setOpen?: Dispatch<SetStateAction<boolean>>;
+  relatedData?: AssignmentRelatedData;
 }) => {
   const {
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors },
   } = useForm<Inputs>({
     resolver: zodResolver(schema),
@@ -89,6 +106,11 @@ const AssignmentForm = ({
         .filter(Boolean)
         .join(" - ") || data.lesson.name
     : undefined;
+  const lessons = relatedData?.lessons ?? [];
+  const selectedLessonId = useWatch({ control, name: "lessonId" });
+  const selectedLesson = lessons.find(
+    (lesson) => String(lesson.id) === selectedLessonId,
+  );
 
   const onSubmit = handleSubmit((formValues) => {
     console.log({
@@ -121,15 +143,36 @@ const AssignmentForm = ({
             error={errors.title}
             inputProps={{ placeholder: "Contoh: Tugas Matematika - Latihan 1" }}
           />
-          <InputField
-            label="ID Jadwal Pelajaran"
-            name="lessonId"
-            type="number"
-            register={register}
-            error={errors.lessonId}
-            helperText={lessonSummary ? `Saat ini: ${lessonSummary}` : undefined}
-            inputProps={{ min: 1, placeholder: "Contoh: 1" }}
-          />
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="assignment-lesson" className={fieldLabelClass}>
+              Jadwal pelajaran
+            </label>
+            <div className="flex items-center gap-2">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
+                <SubjectIcon name={selectedLesson?.subject.name ?? data?.lesson?.subject?.name} size={32} />
+              </span>
+              <div className="relative min-w-0 flex-1">
+                <select
+                  id="assignment-lesson"
+                  className={fieldSelectClass}
+                  aria-invalid={Boolean(errors.lessonId?.message) || undefined}
+                  {...register("lessonId")}
+                >
+                  <option value="" disabled>Pilih jadwal pelajaran</option>
+                  {lessons.map((lesson) => (
+                    <option key={lesson.id} value={lesson.id}>
+                      {lesson.subject.name} · {lesson.name} · {lesson.class.name}
+                    </option>
+                  ))}
+                </select>
+                <SelectChevron />
+              </div>
+            </div>
+            <ErrorText message={errors.lessonId?.message} />
+            {lessonSummary && !errors.lessonId && (
+              <p className="text-[11px] leading-relaxed text-slate-400">Saat ini: {lessonSummary}</p>
+            )}
+          </div>
         </div>
       </FormSection>
 

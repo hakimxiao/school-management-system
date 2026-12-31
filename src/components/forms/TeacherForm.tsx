@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createTeacher, updateTeacher, uploadProfileImage } from "@/lib/actions";
+import { createTeacher, updateTeacher } from "@/lib/actions";
 import {
   teacherSchema,
   type TeacherSchema,
@@ -18,6 +18,7 @@ import {
 } from "react";
 import { useForm } from "react-hook-form";
 import InputField from "../InputField";
+import { getSubjectIconSrc } from "@/components/SubjectIcon";
 import {
   AvatarUploadField,
   bloodTypeOptions,
@@ -48,7 +49,7 @@ const TeacherForm = ({
   const sexSelectId = useId();
 
   const [img, setImg] = useState<string | undefined>(data?.img ?? undefined);
-  const [imageFile, setImageFile] = useState<File>();
+  const [imageUploading, setImageUploading] = useState(false);
 
   const defaultSubjects: string[] =
     data?.subjects
@@ -104,16 +105,8 @@ const TeacherForm = ({
       return;
     }
 
-    try {
-      const imageUrl = imageFile ? await uploadProfileImage(imageFile) : img;
-      if (imageFile) {
-        setImg(imageUrl);
-        setImageFile(undefined);
-      }
-      startTransition(() => formAction({ ...formData, img: imageUrl }));
-    } catch (error) {
-      notifyToast("error", "Foto gagal diunggah", error instanceof Error ? error.message : "Silakan coba lagi.");
-    }
+    if (imageUploading) return;
+    startTransition(() => formAction({ ...formData, img }));
   });
 
   const router = useRouter();
@@ -144,6 +137,7 @@ const TeacherForm = ({
     (subject: { id: number; name: string }) => ({
       value: String(subject.id),
       label: subject.name,
+      iconSrc: getSubjectIconSrc(subject.name),
     }),
   );
 
@@ -311,11 +305,9 @@ const TeacherForm = ({
           </div>
 
           <AvatarUploadField
-            currentImg={data?.img}
-            onFileChange={(file) => {
-              setImageFile(file);
-              if (!file) setImg(data?.img ?? undefined);
-            }}
+            currentImg={img}
+            onImageChange={setImg}
+            onUploadingChange={setImageUploading}
           />
 
           <InputField
@@ -366,7 +358,7 @@ const TeacherForm = ({
 
       <FormFooter
         type={type}
-        isPending={isPending}
+        isPending={isPending || imageUploading}
         onCancel={setOpen ? () => setOpen(false) : undefined}
         createLabel="Tambah Guru"
         updateLabel="Simpan Perubahan"

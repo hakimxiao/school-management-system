@@ -160,8 +160,13 @@ const forms: {
   lesson: (setOpen, type, data) => (
     <LessonForm type={type} data={data} setOpen={setOpen} />
   ),
-  assignment: (setOpen, type, data) => (
-    <AssignmentForm type={type} data={data} setOpen={setOpen} />
+  assignment: (setOpen, type, data, relatedData) => (
+    <AssignmentForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
   ),
   result: (setOpen, type, data) => (
     <ResultForm type={type} data={data} setOpen={setOpen} />

@@ -1,4 +1,5 @@
 import { ListPageHeader } from "@/components/ListPageHeader";
+import SubjectIcon from "@/components/SubjectIcon";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
@@ -37,7 +38,7 @@ const COLUMNS = [
   },
 ];
 
-type ResultListItem = Prisma.ResultGetPayload<{ include: { student: true; exam: { include: { lesson: { include: { class: true; teacher: true } } } }; assignment: { include: { lesson: { include: { class: true; teacher: true } } } } } }>;
+type ResultListItem = Prisma.ResultGetPayload<{ include: { student: true; exam: { include: { lesson: { include: { class: true; teacher: true; subject: true } } } }; assignment: { include: { lesson: { include: { class: true; teacher: true; subject: true } } } } } }>;
 
 const renderRow = (item: ResultListItem) => {
   const assessment = item.exam ?? item.assignment;
@@ -63,6 +64,12 @@ const renderRow = (item: ResultListItem) => {
           <span className="font-semibold text-slate-900">
             {assessment?.title ?? "—"}
           </span>
+          {lesson?.subject && (
+            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+              <SubjectIcon name={lesson.subject.name} size={20} />
+              {lesson.subject.name}
+            </span>
+          )}
           {assessment && (
             <span
               className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${
@@ -176,9 +183,9 @@ const ResultsListPage = async ({
       where,
       include: {
         student: true,
-        exam: { include: { lesson: { include: { class: true, teacher: true } } } },
+        exam: { include: { lesson: { include: { class: true, teacher: true, subject: true } } } },
         assignment: {
-          include: { lesson: { include: { class: true, teacher: true } } },
+          include: { lesson: { include: { class: true, teacher: true, subject: true } } },
         },
       },
       orderBy: { id: "asc" },

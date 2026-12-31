@@ -2,7 +2,6 @@
 
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { createHash } from "node:crypto";
 import prisma from "./prisma";
 import type {
   ClassSchema,
@@ -32,48 +31,6 @@ export type CurrentState = {
   success: boolean;
   error: boolean;
   message?: string;
-};
-
-/** Upload profil ditangani di server agar API secret Cloudinary tidak pernah ke browser. */
-export const uploadProfileImage = async (file: File): Promise<string> => {
-  const access = await requireRole(["admin"]);
-  if (!access.ok) throw new Error(access.state.message);
-
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  if (!cloudName || !apiKey || !apiSecret) {
-    throw new Error("Konfigurasi Cloudinary belum lengkap di file .env.");
-  }
-  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-    throw new Error("Pilih file gambar berukuran maksimal 5 MB.");
-  }
-
-  const timestamp = Math.floor(Date.now() / 1000);
-  const folder = "school-management/profiles";
-  const signature = createHash("sha1")
-    .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
-    .digest("hex");
-  const payload = new FormData();
-  payload.set("file", file);
-  payload.set("api_key", apiKey);
-  payload.set("timestamp", String(timestamp));
-  payload.set("folder", folder);
-  payload.set("signature", signature);
-
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    { method: "POST", body: payload },
-  );
-  const result = (await response.json()) as {
-    secure_url?: string;
-    error?: { message?: string };
-  };
-  if (!response.ok || !result.secure_url) {
-    console.error("Cloudinary profile upload failed:", result.error?.message);
-    throw new Error("Foto profil gagal diunggah. Silakan coba lagi.");
-  }
-  return result.secure_url;
 };
 
 type ActionAuthResult =
@@ -224,14 +181,18 @@ const syncClerkPrimaryEmail = async (
   }
 };
 
-const parsePositiveIntId = (rawId: FormDataEntryValue | null): number | null => {
+const parsePositiveIntId = (
+  rawId: FormDataEntryValue | null,
+): number | null => {
   const id = Number(rawId);
   if (!rawId || !Number.isInteger(id) || id <= 0) return null;
   return id;
 };
 
 const parseUniqueStrings = (values?: string[]): string[] =>
-  Array.from(new Set((values ?? []).map((item) => item.trim()).filter(Boolean)));
+  Array.from(
+    new Set((values ?? []).map((item) => item.trim()).filter(Boolean)),
+  );
 
 const parseUniquePositiveInts = (values?: string[]): number[] =>
   Array.from(
@@ -253,7 +214,10 @@ export const createSubject = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = subjectSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data mata pelajaran tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data mata pelajaran tidak valid.",
+    );
   data = parsed.data;
 
   try {
@@ -289,7 +253,10 @@ export const updateSubject = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = subjectSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data mata pelajaran tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data mata pelajaran tidak valid.",
+    );
   data = parsed.data;
 
   if (!data.id) {
@@ -377,7 +344,10 @@ export const createClass = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = classSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data kelas tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data kelas tidak valid.",
+    );
   data = parsed.data;
 
   try {
@@ -413,7 +383,10 @@ export const updateClass = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = classSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data kelas tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data kelas tidak valid.",
+    );
   data = parsed.data;
 
   if (!data.id) {
@@ -501,7 +474,10 @@ export const createTeacher = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = teacherSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data guru tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data guru tidak valid.",
+    );
   data = parsed.data;
 
   const password = data.password?.trim() ?? "";
@@ -584,7 +560,10 @@ export const updateTeacher = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = teacherSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data guru tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data guru tidak valid.",
+    );
   data = parsed.data;
 
   if (!data.id) {
@@ -714,7 +693,10 @@ export const createStudent = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = studentSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data siswa tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data siswa tidak valid.",
+    );
   data = parsed.data;
 
   const password = data.password?.trim() ?? "";
@@ -817,7 +799,10 @@ export const updateStudent = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const parsed = studentSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data siswa tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data siswa tidak valid.",
+    );
   data = parsed.data;
 
   if (!data.id) {
@@ -938,22 +923,41 @@ export const deleteStudent = async (
 /** Hapus action untuk entitas akademik yang menggunakan ID numerik. */
 const deleteNumericRecord = async (
   data: FormData,
-  table: "lesson" | "assignment" | "result" | "attendance" | "event" | "announcement",
+  table:
+    | "lesson"
+    | "assignment"
+    | "result"
+    | "attendance"
+    | "event"
+    | "announcement",
   path: string,
 ): Promise<CurrentState> => {
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const id = parsePositiveIntId(data.get("id"));
-  if (!id) return { success: false, error: true, message: "ID data tidak valid." };
+  if (!id)
+    return { success: false, error: true, message: "ID data tidak valid." };
 
   try {
     switch (table) {
-      case "lesson": await prisma.lesson.delete({ where: { id } }); break;
-      case "assignment": await prisma.assignment.delete({ where: { id } }); break;
-      case "result": await prisma.result.delete({ where: { id } }); break;
-      case "attendance": await prisma.attendance.delete({ where: { id } }); break;
-      case "event": await prisma.event.delete({ where: { id } }); break;
-      case "announcement": await prisma.announcement.delete({ where: { id } }); break;
+      case "lesson":
+        await prisma.lesson.delete({ where: { id } });
+        break;
+      case "assignment":
+        await prisma.assignment.delete({ where: { id } });
+        break;
+      case "result":
+        await prisma.result.delete({ where: { id } });
+        break;
+      case "attendance":
+        await prisma.attendance.delete({ where: { id } });
+        break;
+      case "event":
+        await prisma.event.delete({ where: { id } });
+        break;
+      case "announcement":
+        await prisma.announcement.delete({ where: { id } });
+        break;
     }
     revalidatePath(path);
     return { success: true, error: false };
@@ -981,8 +985,10 @@ export const deleteAttendance = async (_state: CurrentState, data: FormData) =>
   await deleteNumericRecord(data, "attendance", "/list/attendances");
 export const deleteEvent = async (_state: CurrentState, data: FormData) =>
   await deleteNumericRecord(data, "event", "/list/events");
-export const deleteAnnouncement = async (_state: CurrentState, data: FormData) =>
-  await deleteNumericRecord(data, "announcement", "/list/announcements");
+export const deleteAnnouncement = async (
+  _state: CurrentState,
+  data: FormData,
+) => await deleteNumericRecord(data, "announcement", "/list/announcements");
 
 export const deleteParent = async (
   _state: CurrentState,
@@ -991,7 +997,8 @@ export const deleteParent = async (
   const access = await requireRole(["admin"]);
   if (!access.ok) return access.state;
   const id = String(data.get("id") ?? "").trim();
-  if (!id) return { success: false, error: true, message: "ID wali tidak valid." };
+  if (!id)
+    return { success: false, error: true, message: "ID wali tidak valid." };
   try {
     await prisma.parent.delete({ where: { id } });
     revalidatePath("/list/parents");
@@ -1021,7 +1028,10 @@ export const createExam = async (
   const access = await requireRole(["admin", "teacher"]);
   if (!access.ok) return access.state;
   const parsed = examSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data ujian tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data ujian tidak valid.",
+    );
   data = parsed.data;
 
   if (data.endTime <= data.startTime) {
@@ -1082,7 +1092,10 @@ export const updateExam = async (
   const access = await requireRole(["admin", "teacher"]);
   if (!access.ok) return access.state;
   const parsed = examSchema.safeParse(data);
-  if (!parsed.success) return invalidInputState(parsed.error.issues[0]?.message ?? "Data ujian tidak valid.");
+  if (!parsed.success)
+    return invalidInputState(
+      parsed.error.issues[0]?.message ?? "Data ujian tidak valid.",
+    );
   data = parsed.data;
 
   if (!data.id) {

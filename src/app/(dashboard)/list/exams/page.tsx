@@ -1,5 +1,6 @@
 import FormContainer from "@/components/FormContainer";
 import { ListPageHeader } from "@/components/ListPageHeader";
+import SubjectIcon from "@/components/SubjectIcon";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import prisma from "@/lib/prisma";
@@ -48,7 +49,8 @@ const renderRow = (item: ExamListItem, role: UserRole) => (
       <div className="flex flex-col gap-0.5">
         <span className="font-semibold text-slate-900">{item.title}</span>
         {item.lesson?.subject.name && (
-          <span className="text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+            <SubjectIcon name={item.lesson.subject.name} size={20} />
             {item.lesson.subject.name}
           </span>
         )}

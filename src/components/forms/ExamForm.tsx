@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createExam, updateExam } from "@/lib/actions";
+import SubjectIcon from "@/components/SubjectIcon";
 import { examSchema, type ExamSchema } from "@/lib/formValidationSchemas";
 import { useRouter } from "next/navigation";
 import {
@@ -12,7 +13,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import InputField from "../InputField";
 import {
   ErrorText,
@@ -43,6 +44,7 @@ const ExamForm = ({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<ExamSchema>({
     resolver: zodResolver(examSchema),
@@ -85,6 +87,10 @@ const ExamForm = ({
   }, [state, router, setOpen, type]);
 
   const { lessons = [] } = relatedData ?? {};
+  const selectedLessonId = useWatch({ control, name: "lessonId" });
+  const selectedLesson = lessons.find(
+    (lesson: { id: number }) => lesson.id === Number(selectedLessonId),
+  );
 
   return (
     <form className="flex flex-col gap-5" onSubmit={onSubmit}>
@@ -118,7 +124,11 @@ const ExamForm = ({
             <label htmlFor={lessonSelectId} className={fieldLabelClass}>
               Jadwal pelajaran
             </label>
-            <div className="relative">
+            <div className="flex items-center gap-2">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70">
+                <SubjectIcon name={selectedLesson?.subject?.name} size={32} />
+              </span>
+              <div className="relative min-w-0 flex-1">
               <select
                 id={lessonSelectId}
                 aria-invalid={Boolean(errors.lessonId?.message) || undefined}
@@ -129,13 +139,14 @@ const ExamForm = ({
                 <option value="" disabled>
                   Pilih jadwal pelajaran
                 </option>
-                {lessons.map((lesson: { id: number; name: string }) => (
+                {lessons.map((lesson: { id: number; name: string; subject: { name: string }; class: { name: string } }) => (
                   <option value={lesson.id} key={lesson.id}>
-                    {lesson.name}
+                    {lesson.subject.name} · {lesson.name} · {lesson.class.name}
                   </option>
                 ))}
               </select>
               <SelectChevron />
+              </div>
             </div>
             <ErrorText message={errors.lessonId?.message?.toString()} />
           </div>

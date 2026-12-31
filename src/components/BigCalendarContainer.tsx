@@ -19,10 +19,12 @@ const BigCalendarContainer = async (props: BigCalendarProps) => {
         ? { teacherId: props.id }
         : { classId: props.id }),
     },
+    include: { subject: true },
   });
 
   const data = dataRes.map((lesson) => ({
     title: lesson.name,
+    subjectName: lesson.subject.name,
     day: lesson.day,
     start: lesson.startTime,
     end: lesson.endTime,
