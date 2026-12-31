@@ -16,8 +16,12 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import InputField from "../InputField";
+import {
+  getCustomProfileImage,
+  getProfileAvatarFallback,
+} from "@/lib/profile-avatar";
 import {
   AvatarUploadField,
   bloodTypeOptions,
@@ -48,7 +52,9 @@ const StudentForm = ({
   const gradeSelectId = useId();
   const classSelectId = useId();
 
-  const [img, setImg] = useState<string | undefined>(data?.img ?? undefined);
+  const [img, setImg] = useState<string | undefined>(
+    getCustomProfileImage(data?.img),
+  );
   const [imageUploading, setImageUploading] = useState(false);
 
   const defaultBirthday = data?.birthday
@@ -59,6 +65,7 @@ const StudentForm = ({
     register,
     handleSubmit,
     setError,
+    control,
     formState: { errors },
   } = useForm<StudentSchema>({
     resolver: zodResolver(studentSchema),
@@ -79,6 +86,7 @@ const StudentForm = ({
       ...(data?.classId !== undefined ? { classId: Number(data.classId) } : {}),
     },
   });
+  const selectedSex = useWatch({ control, name: "sex" });
 
   const [state, formAction, isPending] = useActionState(
     type === "create" ? createStudent : updateStudent,
@@ -290,6 +298,7 @@ const StudentForm = ({
 
           <AvatarUploadField
             currentImg={img}
+            fallbackImg={getProfileAvatarFallback("student", selectedSex)}
             onImageChange={setImg}
             onUploadingChange={setImageUploading}
           />

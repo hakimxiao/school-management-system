@@ -554,12 +554,14 @@ export function MultiSelectChips({
 export function AvatarUploadField({
   label = "Foto profil (opsional)",
   currentImg,
+  fallbackImg,
   onImageChange,
   onUploadingChange,
   className = "",
 }: {
   label?: string;
   currentImg?: string | null;
+  fallbackImg?: string;
   onImageChange?: (url: string | undefined) => void;
   onUploadingChange?: (isUploading: boolean) => void;
   className?: string;
@@ -572,7 +574,7 @@ export function AvatarUploadField({
   const [previewUrl, setPreviewUrl] = useState<string>();
   const [isUploading, setIsUploading] = useState(false);
 
-  const displayImage = previewUrl ?? currentImg ?? null;
+  const displayImage = previewUrl ?? currentImg ?? fallbackImg ?? null;
   const isCloudinaryImage = displayImage?.includes("res.cloudinary.com/");
 
   const setUploading = (value: boolean) => {
@@ -672,7 +674,7 @@ export function AvatarUploadField({
                 ? selectedFile.name
                 : currentImg
                   ? "Foto tersimpan saat ini"
-                  : "JPG|PNG|WebP"}
+                  : "Avatar otomatis · JPG, PNG, atau WebP"}
           </p>
         </div>
 

@@ -7,6 +7,7 @@ import Image from "next/image";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import { getProfileImageSource } from "@/lib/profile-avatar";
 import type { UserRole } from "@/lib/route-access";
 
 // Query ini menentukan relasi yang dibutuhkan setiap baris tabel.
@@ -45,7 +46,7 @@ const renderRow = (item: StudentListItem, role: UserRole) => (
     <td className="px-4 py-3.5">
       <div className="flex items-center gap-3.5">
         <Image
-          src={item.img || "/noAvatar.png"}
+          src={getProfileImageSource(item.img, "student", item.sex)}
           alt={`Foto ${item.name}`}
           width={40}
           height={40}

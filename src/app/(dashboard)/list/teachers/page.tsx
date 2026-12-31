@@ -9,6 +9,7 @@ import type { UserRole } from "@/lib/route-access";
 import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
+import { getProfileImageSource } from "@/lib/profile-avatar";
 
 const getColumns = () => [
   {
@@ -58,7 +59,7 @@ const renderRow = (item: TeacherListItem, role: UserRole) => {
       <td className="px-4 py-3.5">
         <div className="flex items-center gap-3.5">
           <Image
-            src={item.img || "/noAvatar.png"}
+            src={getProfileImageSource(item.img, "teacher", item.sex)}
             alt={`Foto ${item.name}`}
             width={40}
             height={40}

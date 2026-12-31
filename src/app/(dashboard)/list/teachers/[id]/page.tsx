@@ -2,6 +2,7 @@ import Announcements from "@/components/Announcements";
 import BigCalendarContainer from "@/components/BigCalendarContainer";
 import FormContainer from "@/components/FormContainer";
 import SubjectIcon from "@/components/SubjectIcon";
+import { getProfileImageSource } from "@/lib/profile-avatar";
 import Performance from "@/components/Performance";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import prisma from "@/lib/prisma";
@@ -146,7 +147,7 @@ const SingleTeacherPage = async ({
 
               <div className="flex shrink-0 flex-col items-center sm:items-start">
                 <Image
-                  src={teacher.img || "/noAvatar.png"}
+                  src={getProfileImageSource(teacher.img, "teacher", teacher.sex)}
                   alt={`Foto ${teacher.name} ${teacher.surname}`}
                   width={144}
                   height={144}

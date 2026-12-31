@@ -7,6 +7,8 @@ import type { Prisma } from "@prisma/client";
 import { getPageNumber, ITEM_PER_PAGE } from "@/lib/settings";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
 import type { UserRole } from "@/lib/route-access";
+import { getProfileAvatarFallback } from "@/lib/profile-avatar";
+import Image from "next/image";
 
 type ParentListItem = Prisma.ParentGetPayload<{ include: { students: true } }>;
 
@@ -42,8 +44,6 @@ const getColumns = (role: UserRole) => [
 ];
 
 const renderRow = (item: ParentListItem, role: UserRole) => {
-  const initials = `${item.name[0] ?? ""}${item.surname[0] ?? ""}`.toUpperCase();
-
   return (
     <tr
       key={item.id}
@@ -51,9 +51,13 @@ const renderRow = (item: ParentListItem, role: UserRole) => {
     >
       <td className="px-4 py-3.5">
         <div className="flex items-center gap-3.5">
-          <div className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xs font-bold text-amber-700 ring-1 ring-amber-200/70 sm:flex">
-            {initials || "OT"}
-          </div>
+          <Image
+            src={getProfileAvatarFallback("parent")}
+            alt={`Avatar ${item.name} ${item.surname}`}
+            width={40}
+            height={40}
+            className="size-10 shrink-0 rounded-xl object-cover ring-2 ring-amber-100"
+          />
           <div className="flex min-w-0 flex-col">
             <h3 className="truncate font-semibold text-slate-900">
               {item.name} {item.surname}

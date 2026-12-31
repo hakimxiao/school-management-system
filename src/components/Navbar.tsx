@@ -1,5 +1,6 @@
 import { APP_CONFIG, ROLE_CONFIG } from "@/lib/app-config";
 import type { UserRole } from "@/lib/route-access";
+import { getRoleAvatarFallback } from "@/lib/profile-avatar";
 import { UserButton } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
 import Image from "next/image";
@@ -142,7 +143,7 @@ const Navbar = async ({ role }: { role: UserRole }) => {
               }}
               fallback={
                 <Image
-                  src="/avatar.png"
+                  src={getRoleAvatarFallback(role)}
                   alt="Foto profil"
                   width={36}
                   height={36}

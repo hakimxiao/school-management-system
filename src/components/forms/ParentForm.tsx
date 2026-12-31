@@ -9,6 +9,8 @@ import {
 } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import Image from "next/image";
+import { getProfileAvatarFallback } from "@/lib/profile-avatar";
 import InputField from "../InputField";
 import { FormFooter, FormHeader, FormSection } from "./form-utils";
 
@@ -166,6 +168,21 @@ const ParentForm = ({
         description="Pastikan nomor telepon aktif dan mudah dihubungi oleh pihak sekolah."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+            <Image
+              src={getProfileAvatarFallback("parent")}
+              alt="Avatar default orang tua"
+              width={48}
+              height={48}
+              className="size-12 shrink-0 rounded-xl object-cover ring-2 ring-white shadow-sm"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-700">Avatar akun wali</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                Avatar default dipakai untuk profil wali.
+              </p>
+            </div>
+          </div>
           <InputField
             label="Nama depan"
             name="name"

@@ -3,6 +3,7 @@ import BigCalendarContainer from "@/components/BigCalendarContainer";
 import FormContainer from "@/components/FormContainer";
 import Performance from "@/components/Performance";
 import { requireRouteAccess } from "@/lib/auth/require-route-access";
+import { getProfileImageSource } from "@/lib/profile-avatar";
 import prisma from "@/lib/prisma";
 import Image from "next/image";
 import Link from "next/link";
@@ -161,7 +162,7 @@ const SingleStudentPage = async ({
 
               <div className="flex shrink-0 flex-col items-center sm:items-start">
                 <Image
-                  src={student.img || "/noAvatar.png"}
+                  src={getProfileImageSource(student.img, "student", student.sex)}
                   alt={`Foto ${student.name} ${student.surname}`}
                   width={144}
                   height={144}
